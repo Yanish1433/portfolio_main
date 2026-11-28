@@ -6,6 +6,7 @@
 import { LABELS } from "./nepal/labels";
 import { JOURNEY, stonePositions } from "./journey";
 import { POTTERY_OBSTACLES, POTTERY_RING } from "./pottery/layout";
+import { BAGH, NEAR as BAGH_NEAR, OBSTACLE as BAGH_OBSTACLE } from "./baghchal/spot";
 
 export type Obstacle =
   | { kind: "rect"; x: number; z: number; w: number; d: number }
@@ -86,6 +87,8 @@ export const PATIS = [
   { x: 6.4, z: 6.6, w: 3.2, d: 2, rot: 0 },
   { x: 18.2, z: -1.3, w: 4.2, d: 2, rot: -Math.PI / 2 },
 ];
+/** step36: the Bagh-Chal board west of the west pati. NOT a zone (no card, guide entry, stamp or map coin): the game has its own walk-up check (baghchal/). */
+export const BAGHCHAL = { x: BAGH.x, z: BAGH.z, near: BAGH_NEAR };
 /** Recruiter tea stall (front faces west toward its ring). */
 export const TEA_STALL = { x: 5, z: 16, w: 3, d: 2.4, rot: -Math.PI / 2 };
 /** "Recruiter Chiya Pasal" sign board (clickable). */
@@ -211,6 +214,8 @@ export const STATIC_OBSTACLES: Obstacle[] = [
   rect(POND.x, POND.z, POND.w + 0.3, POND.d + 0.3),
   ...MARKET.stalls.map((st) => rect(st.x, MARKET.stallZ, MARKET.stallW + 0.2, 1.5)),
   rect(CHAUTARI.x, CHAUTARI.z, CHAUTARI.lowerW + 0.3, CHAUTARI.lowerD + 0.3),
+  // step36: the Bagh-Chal board
+  rect(BAGH_OBSTACLE.x, BAGH_OBSTACLE.z, BAGH_OBSTACLE.w, BAGH_OBSTACLE.d),
 ];
 
 export const zones: Zone[] = [

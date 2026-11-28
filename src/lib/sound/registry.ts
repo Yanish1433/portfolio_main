@@ -182,7 +182,12 @@ export const SOUNDS: SoundDef[] = [
     gain: 0.25,
     cooldownMs: 0,
     bus: "fx",
-  },
+  },  // ---- step36 Bagh-Chal (synth only, medium level, nothing harsh)
+  d("bc.place", 2, 0.16, 90), // a stone click: a goat set down on the board
+  d("bc.slide", 1, 0.14, 120), // a wooden slide: a piece moves along a line
+  d("bc.drum", 2, 0.17, 250), // a soft low drum: a goat is taken
+  d("bc.win", 3, 0.18, 800), // the win bell
+  d("bc.lose", 2, 0.14, 800), // a gentle "try again" two-note
 ];
 
 export const REGISTRY: Record<string, SoundDef> = Object.fromEntries(

@@ -8,6 +8,7 @@ import { zoneById, type ZoneId } from "../zones";
 import { PLACE_ICON, PLACE_IDS, PLACE_INK, allCollected, countStamps, type PlaceId } from "./logic";
 import { play } from "@/lib/sound";
 import { startDwellWatcher, usePassport } from "./store";
+import BonusStamps from "./BonusStamps";
 import s from "./passport.module.css";
 
 const placeName = (id: PlaceId) => zoneById(id)?.label ?? id;
@@ -158,6 +159,7 @@ function Passport() {
                   {n} / {PLACE_IDS.length} places visited.
                 </p>
                 {done && <p className={s.badge}>🏅 Bhaktapur Explorer</p>}
+                <BonusStamps />
                 {done && (
                   <div className={s.confetti} aria-hidden="true">
                     {Array.from({ length: 22 }, (_, i) => (

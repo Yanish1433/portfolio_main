@@ -33,6 +33,8 @@ import GuestbookButton from "./guestbook/GuestbookUi";
 import MiniMap from "./minimap/MiniMap";
 import { btnClass, cardClass, pillClass, rowClass } from "@/components/book";
 import PotteryHudHost from "./pottery/PotteryHudHost";
+import BaghChalHudHost from "./baghchal/BaghChalHudHost";
+import { useBagh } from "./baghchal/store";
 import Passport, { PassportButton, PassportPhoneButton } from "./passport/Passport";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
 import "./phone.css";
@@ -563,12 +565,13 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
   const cinema = useWorld((s) => !!s.cinema);
   const eagleMode = useWorld((s) => s.cameraMode === "eagle");
   const spin360 = useWorld((s) => s.cameraMode === "eagle" && s.eagleSpin);
+  const baghOpen = useBagh((s) => s.phase !== "off"); // step36: the game owns the screen input: no joystick, action cluster or robot chat
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       {/* The world HUD steps aside while a project video is open: invisible (so out of the tab order
           and the accessibility tree) but still mounted, so focus can return to "Watch demo". */}
       <div className={cinema ? "invisible contents" : "contents"} aria-hidden={cinema || undefined}>
-      <Hint />
+      {!baghOpen && <Hint />}
       <HallHint />
       <CameraHint />
       <GharHint />
@@ -580,7 +583,7 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
         <AvatarControls />
         <RightPills />
       </PhoneMenu>
-      <PhoneActions />
+      {!baghOpen && <PhoneActions />}
       {!spin360 && <MiniMap />}
       {!spin360 && <PassportButton />}
       <Passport />
@@ -590,11 +593,12 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
       <div data-hud="dock" className="ph-dock pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-4 pb-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <ZoneCard />
         <PotteryHudHost />
+        <BaghChalHudHost />
         <InfoPanel aboutPhoto={aboutPhoto} />
         <WheelCard />
-        <RobotChat />
+        {!baghOpen && <RobotChat />}
       </div>
-      {!cinema && !eagleMode && <Joystick />}
+      {!cinema && !eagleMode && !baghOpen && <Joystick />}
       </div>
       <CinemaMode files={files} />
       <LoadingScreen />

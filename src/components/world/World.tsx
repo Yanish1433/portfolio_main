@@ -29,6 +29,7 @@ import WheelLabels from "./wheels/WheelLabels";
 import Threads from "./wheels/ThreadsLayer";
 import Warmup from "./warmup/Warmup";
 import Pottery from "./pottery/Pottery";
+import BaghChal from "./baghchal/BaghChal";
 import Guestbook from "./guestbook/Guestbook";
 import { setQuality, themeTargets } from "./nepal/themeState";
 import { initTime, useWorld } from "@/store/world";
@@ -209,6 +210,7 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
           <Pottery reducedMotion={reducedMotion} lite={coarse || !liveVideo} />
           <CinemaCamera reducedMotion={reducedMotion} />
           <Player characters={characters} reducedMotion={reducedMotion} />
+          <BaghChal reducedMotion={reducedMotion} lite={coarse || !liveVideo} />
           <Robot reducedMotion={reducedMotion} />
           <Warmup characters={characters} />
         </Suspense>

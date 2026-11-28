@@ -746,3 +746,34 @@ const SPECIFIC_LOOPS: Record<string, LoopBuilder> = {
   },
 };
 Object.assign(LOOPS, SPECIFIC_LOOPS);
+
+// ---- step36 Bagh-Chal: stone, wood and a soft drum (no animal sounds, no voices)
+const BAGH_SOUNDS: Record<string, Builder> = {
+  "bc.place": (r) => {
+    tone(r, "sine", 920 * jit(0.05) * r.rate, r.t, 0.05, env(r, r.out, r.t, 0.8, 0.002, 0.05), 620);
+    burst(r, r.t, 2300 * jit(0.1), 1.2, 0.55, 0.02);
+    burst(r, r.t + 0.03, 1500, 1, 0.2, 0.03); // the small second tick of the stone settling
+    return 0.14;
+  },
+  "bc.slide": (r) => {
+    sweep(r, r.t, 900, 380, 0.22, 0.45, filt(r, "lowpass", 1400, 0.6, r.out));
+    tone(r, "sine", 190 * r.rate, r.t + 0.2, 0.06, env(r, r.out, r.t + 0.2, 0.5, 0.004, 0.06), 140);
+    return 0.34;
+  },
+  "bc.drum": (r) => {
+    tone(r, "sine", 118 * r.rate, r.t, 0.34, env(r, r.out, r.t, 0.9, 0.006, 0.34), 52);
+    burst(r, r.t, 260, 0.8, 0.3, 0.05, filt(r, "lowpass", 600, 0.5, r.out));
+    return 0.45;
+  },
+  "bc.win": (r) => {
+    bell(r, 659 * r.rate, 0.4, 0.8);
+    bell(r, 988 * r.rate, 0.3, 0.55, r.out, r.t + 0.16);
+    return 1.8;
+  },
+  "bc.lose": (r) => {
+    tone(r, "sine", 392 * r.rate, r.t, 0.4, env(r, r.out, r.t, 0.7, 0.02, 0.4));
+    tone(r, "sine", 330 * r.rate, r.t + 0.26, 0.55, env(r, r.out, r.t + 0.26, 0.6, 0.03, 0.55));
+    return 0.95;
+  },
+};
+Object.assign(BUILDERS, BAGH_SOUNDS);

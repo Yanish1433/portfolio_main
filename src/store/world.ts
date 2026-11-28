@@ -5,6 +5,7 @@ import { deriveTheme, parseTime, themeAt, wrapMinutes } from "@/components/world
 import { themeState } from "@/components/world/nepal/themeState";
 import { initFlow, pick as flowPick } from "@/lib/time/flow";
 import { reduceCamMode } from "@/components/world/cameraRig";
+import { useBagh } from "@/components/world/baghchal/store";
 
 export type Vec2 = [number, number];
 export type Theme = "day" | "night";
@@ -320,7 +321,7 @@ export const useWorld = create<WorldState>((set, get) => ({
 
 /** Visitor movement (keys, joystick, ground clicks) is off while a project video is open or the camera is flying. */
 export const movementLocked = (s: Pick<WorldState, "cinema" | "cameraMode"> & Partial<Pick<WorldState, "activeZone" | "panelOpen">>) =>
-  !!s.cinema || s.cameraMode !== "follow" || (s.activeZone === "pottery" && !!s.panelOpen); // step22: walking is paused while the pottery game is open
+  !!s.cinema || s.cameraMode !== "follow" || (s.activeZone === "pottery" && !!s.panelOpen) || useBagh.getState().phase !== "off"; // step22: walking is paused while the pottery game is open; step36: and while Bagh-Chal is (its side card or board)
 
 /** True when a key event comes from a text field (world shortcuts must ignore it). */
 export function isTypingTarget(e: Event): boolean {
