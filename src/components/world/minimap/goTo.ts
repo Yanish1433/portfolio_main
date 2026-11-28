@@ -1,4 +1,5 @@
 // Click a zone on the map = pick it in the "Go to…" menu, then "Walk me there" (same store call, same walkTo).
+import { play } from "@/lib/sound";
 import { useWorld } from "@/store/world";
 import { playerPos, worldControl } from "../input";
 import { arrivedAt } from "../guide/footprints";
@@ -8,6 +9,7 @@ export function goToSection(s: Section) {
   const t = sectionTarget(s);
   const w = useWorld.getState();
   if (!t) return;
+  play("ui.tick");
   if (arrivedAt(playerPos.x, playerPos.z, t.to, t.radius)) {
     w.showToast(`You're already at ${s.label}`);
     return;

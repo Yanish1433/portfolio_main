@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { play } from "@/lib/sound";
 import styles from "./recruiter.module.css";
 
 /** A clickable suggestion. `message` is sent as if typed; `run` is an action the page performs. */
@@ -44,6 +45,7 @@ export function RobotChat({ greet, ask }: RobotChatProps) {
   const greeted = useRef(false);
 
   function close() {
+    play("ui.tick");
     setOpen(false);
     btnRef.current?.focus();
   }
@@ -79,11 +81,13 @@ export function RobotChat({ greet, ask }: RobotChatProps) {
     const message = text.trim();
     if (!message || busy) return;
     setDraft("");
+    play("ui.tick");
     setMsgs((m) => [...m, { from: "me", text: message }]);
     setChips([]);
     setBusy(true);
     try {
       const turn = await ask(message);
+      play("ui.bloop");
       setMsgs((m) => [...m, { from: "bot", text: turn.text }]);
       setChips(turn.chips);
     } catch {
@@ -99,7 +103,7 @@ export function RobotChat({ greet, ask }: RobotChatProps) {
   }
 
   return (
-    <div className={styles.robotWrap}>
+    <div className={styles.robotWrap} data-sound="off">
       {open && (
         <div id={panelId} role="dialog" aria-label="Chat with the portfolio robot" className={styles.robotPanel}>
           <div className={styles.robotHead}>
@@ -153,7 +157,13 @@ export function RobotChat({ greet, ask }: RobotChatProps) {
         ref={btnRef}
         type="button"
         className={styles.robotBtn}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => {
+          if (open) close();
+          else {
+            play("ui.pop");
+            setOpen(true);
+          }
+        }}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={open ? "Close chat" : "Open chat with the portfolio robot"}

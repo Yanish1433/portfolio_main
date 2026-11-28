@@ -10,6 +10,7 @@
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HTMLAttributes, InputHTMLAttributes, ReactNode, RefObject, TextareaHTMLAttributes, ButtonHTMLAttributes, PointerEvent as RPointerEvent } from "react";
 import { pointerClaim } from "@/components/world/input";
+import { play } from "@/lib/sound";
 import { isTypingTarget, useWorld } from "@/store/world";
 import { inkPlan, nextIndex, pageLabel, pageView, viewStart } from "./paginate";
 import s from "./book.module.css";
@@ -175,6 +176,11 @@ export const BookPanel = forwardRef<HTMLDivElement, PanelProps>(function BookPan
   );
   const key = bookKey ?? kind ?? "book";
 
+  // the book opens: a soft unfold (the info panel and the book kit share the same group, so it never doubles)
+  useEffect(() => {
+    play("paper.open");
+  }, []);
+
   // cover: swings open the first time per session, then stays gone
   useEffect(() => {
     if (coverGone) return;
@@ -199,6 +205,7 @@ export const BookPanel = forwardRef<HTMLDivElement, PanelProps>(function BookPan
       if (turn) return;
       const to = nextIndex(idx, dir, perView, count);
       if (to === idx) return;
+      play("paper.flip");
       if (!reduced) {
         setTurn({ from: idx, to, dir });
         window.setTimeout(() => setTurn(null), TURN_MS * 3); // fallback; the leaf's animationend ends the turn
@@ -231,7 +238,10 @@ export const BookPanel = forwardRef<HTMLDivElement, PanelProps>(function BookPan
       down = e.target instanceof HTMLCanvasElement ? { x: e.clientX, y: e.clientY } : null;
     };
     const onUp = (e: PointerEvent) => {
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && e.target instanceof HTMLCanvasElement) onClose();
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && e.target instanceof HTMLCanvasElement) {
+        play("book.close");
+        onClose();
+      }
       down = null;
     };
     document.addEventListener("pointerdown", onDown, true);
@@ -345,6 +355,7 @@ export const BookPanel = forwardRef<HTMLDivElement, PanelProps>(function BookPan
 
   const pull = () => {
     if (!onClose) return;
+    play("book.close");
     if (reduced) return onClose();
     setPulled(true);
     window.setTimeout(onClose, 200);

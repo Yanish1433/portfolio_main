@@ -1,0 +1,70 @@
+/* Hand-painted map: carved wood frame, brass coins, scroll. Kalam is the same font the landing/recruiter pages load. */
+@font-face { font-family: "Kalam"; font-weight: 400; font-display: swap; src: url(/fonts/Kalam-Regular-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+2026, U+20AC, U+2190-2193, U+2197, U+279A; }
+@font-face { font-family: "Kalam"; font-weight: 600 700; font-display: swap; src: url(/fonts/Kalam-Bold-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+2026, U+20AC, U+2190-2193, U+2197, U+279A; }
+
+.s28-map { --glow: 0; --coin: 20px; position: relative; aspect-ratio: 1; width: 100%; user-select: none; font-family: Kalam, Mukta, "Nirmala UI", system-ui, cursive; }
+.s28-map[data-big="true"] { --coin: 34px; }
+.s28-wood { position: absolute; inset: 0; border-radius: 50%; background: #5a3820 url(/textures/ui/lokta-wood.png) center / cover; box-shadow: 0 0 0 1.5px #1f120a, 0 6px 16px rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,0,0,.35), inset 0 3px 6px rgba(255,220,160,.25); }
+.s28-glowring { position: absolute; inset: -2px; border-radius: 50%; box-shadow: 0 0 22px 4px rgba(255,183,77,.55); opacity: var(--glow); pointer-events: none; }
+.s28-plate { position: absolute; inset: 8%; border-radius: 50%; background: #f3e6c4 url(/textures/ui/lokta-paper.png) repeat; }
+.s28-art { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; box-shadow: inset 0 0 0 1.5px #2b1d14; }
+.s28-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.s28-art .night { opacity: var(--glow); }
+.s28-mandala { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.s28-compass { position: absolute; left: -3%; top: -3%; width: 30%; height: 30%; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.s28-compass-ring { transform-origin: 50% 50%; will-change: transform; }
+.s28-you { position: absolute; z-index: 10; pointer-events: none; transform: translate(-50%, -50%); will-change: left, top; }
+.s28-coin { position: absolute; z-index: 20; width: var(--coin); height: var(--coin); transform: translate(-50%, -50%); padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #3a2408; border: 1.5px solid #6b4a12; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #fff1b0 0%, #e0b13a 45%, #a67a1c 100%); box-shadow: 0 1px 3px rgba(0,0,0,.55), inset 0 0 0 1.5px rgba(255,255,255,.35); }
+.s28-coin:focus-visible { outline: 2px solid #d12a1a; outline-offset: 2px; }
+.s28-coin[data-here="true"] { box-shadow: 0 0 0 2px #d12a1a, 0 1px 3px rgba(0,0,0,.55); }
+.s28-coin::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(var(--coin), 44px); height: max(var(--coin), 44px); transform: translate(-50%, -50%); border-radius: 50%; }
+.s28-tick { position: absolute; right: -4px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: #2f9c78; color: #fff; font: 700 9px/12px system-ui, sans-serif; text-align: center; border: 1px solid #fff; }
+.s28-name { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); white-space: nowrap; pointer-events: none; font-size: 13px; font-weight: 600; color: #2b1d14; text-shadow: 0 0 3px #fbf3df, 0 0 3px #fbf3df, 0 0 6px #fbf3df; opacity: 0; transition: opacity .15s; }
+.s28-coin[data-here="true"] .s28-name, .s28-coin:hover .s28-name, .s28-coin:focus-visible .s28-name, .s28-coin[data-show="true"] .s28-name { opacity: 1; }
+.s28-label { position: absolute; z-index: 15; pointer-events: none; white-space: nowrap; text-align: center; font-size: 16px; font-weight: 600; color: #2b1d14; text-shadow: 0 0 3px #fbf3df, 0 0 3px #fbf3df, 0 0 5px #fbf3df; }
+.s28-map[data-night="true"] .s28-label { color: #fbe9b7; text-shadow: 0 0 3px #171a48, 0 0 3px #171a48; }
+.s28-pin { position: absolute; z-index: 30; pointer-events: none; transform: translate(-50%, -100%); }
+
+.s28-flags { display: block; width: 100%; height: 12px; margin-top: 3px; }
+
+/* the scroll */
+.s28-back { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start; padding-top: 3dvh; justify-content: center; background: rgba(0,0,0,.5); pointer-events: auto; }
+.s28-scroll { position: relative; width: min(94vw, 640px); max-height: 96dvh; display: flex; flex-direction: column; font-family: Kalam, Mukta, "Nirmala UI", system-ui, cursive; }
+.s28-rod { height: 16px; flex: none; border-radius: 8px; background: #5a3820 url(/textures/ui/lokta-wood.png) center / cover; box-shadow: 0 0 0 1.5px #1f120a, 0 3px 6px rgba(0,0,0,.5); position: relative; z-index: 2; margin: 0 -8px; }
+.s28-rod::before, .s28-rod::after { content: ""; position: absolute; top: -2px; width: 10px; height: 20px; border-radius: 5px; background: #e0b13a; box-shadow: 0 0 0 1.5px #6b4a12; }
+.s28-rod::before { left: -6px; } .s28-rod::after { right: -6px; }
+.s28-unroll { overflow: hidden; min-height: 0; }
+.s28-unroll[data-ready="true"] { animation: s28-open var(--s28-dur, .6s) ease-out backwards; }
+.s28-unroll[data-closing="true"] { animation: s28-close var(--s28-dur, .6s) ease-in forwards; }
+@keyframes s28-open { from { height: 0; } to { height: var(--s28-h); } }
+@keyframes s28-close { from { height: var(--s28-h); } to { height: 0; } }
+.s28-paper { height: 100%; background: #f3e6c4 url(/textures/ui/lokta-paper.png) repeat; margin: 0 4px; box-shadow: inset 0 0 0 2px rgba(120,80,40,.35); }
+.s28-paper[data-night="true"] { background-color: #1a1e52; box-shadow: inset 0 0 0 2px rgba(246,211,108,.5), inset 0 0 40px rgba(246,211,108,.15); }
+.s28-paper-in { padding: 14px 18px 8px; overflow-y: auto; max-height: calc(96dvh - 50px); }
+.s28-title { margin: 0 0 6px; text-align: center; font-size: 22px; font-weight: 700; color: #3e2416; }
+.s28-paper[data-night="true"] .s28-title, .s28-paper[data-night="true"] .s28-legend { color: #fbe9b7; }
+.s28-big { width: min(100%, 62dvh); margin: 0 auto; }
+.s28-legend { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; color: #3e2416; font-size: 14px; font-weight: 600; }
+.s28-legend li { display: flex; align-items: center; gap: 5px; }
+.s28-x { position: absolute; right: -4px; top: 8px; z-index: 5; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #c9a227; background: #3e2416; color: #fbe9b7; font-size: 18px; line-height: 1; cursor: pointer; }
+.s28-x:focus-visible { outline: 2px solid #fff; }
+@media (max-width: 640px) {
+  .s28-back { padding-top: 0; }
+  .s28-scroll { width: 100vw; max-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .s28-paper-in { max-height: none; }
+  .s28-big { width: min(100%, 56dvh); }
+  .s28-x { right: max(6px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s28-unroll[data-ready="true"], .s28-unroll[data-closing="true"] { animation: none; }
+  .s28-name { transition: none; }
+}
+.s28-map[data-big="true"] .s28-name { display: none; }
+.s28-map[data-big="true"] .s28-compass { width: 20%; height: 20%; left: -2%; top: -2%; }
+@media (max-width: 640px) {
+  .s28-paper-in { min-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; }
+}
+.s28-leaders { position: absolute; left: 0; top: 0; z-index: 14; pointer-events: none; stroke: #2b1d14; stroke-width: 1; stroke-dasharray: 2 2; }
+.s28-map[data-night="true"] .s28-leaders { stroke: #fbe9b7; }
+.s28-label { line-height: 1.3; }

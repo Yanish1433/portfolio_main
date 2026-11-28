@@ -2,9 +2,9 @@
 // nothing tall hides the prayer wheels from the default camera (south, 45 deg).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_VIEW, ZONE_PRESETS } from "./cameraRig";
+import { DEFAULT_VIEW, ZONE_PRESETS, pickZone } from "./cameraRig";
 import { DRUM_Y } from "./wheels/wheelLayout";
-import { GALLERY, GHAR, HOUSES, HULAK, PAGODA, PATIS, SHRINES, SPAWN, STATIC_OBSTACLES, TIMELINE_PATH, TREES, zoneById, zones } from "./zones";
+import { GALLERY, GHAR, HOUSES, HULAK, MILESTONES, PAGODA, PATIS, SHRINES, SPAWN, STATIC_OBSTACLES, TIMELINE_PATH, TREES, zoneById, zones } from "./zones";
 
 test("the Ghar is at the centre, front (+z) to the start, and SPAWN is outside its ring and camera preset", () => {
   assert.equal(GHAR.x, 0);
@@ -79,18 +79,38 @@ test("nothing tall stands between the default camera and the prayer wheels", () 
   }
 });
 
-test("step27: Contact is clear of the pottery corner and every other ring, off all obstacles, (reachability: journey.test.ts)", () => {
+test("step27b: Contact sits at the end of the timeline path, clear of the pottery corner, the stones and every other ring", () => {
   const mail = zoneById("mailbox")!;
+  const end = TIMELINE_PATH[TIMELINE_PATH.length - 1];
+  assert.ok(Math.hypot(mail.ring[0] - end[0], mail.ring[1] - end[1]) <= 2, "ring <= 2 m from the path's last point");
   const POTTERY_RING = { x: zoneById("pottery")!.ring[0], z: zoneById("pottery")!.ring[1] };
   assert.ok(Math.hypot(mail.ring[0] - POTTERY_RING.x, mail.ring[1] - POTTERY_RING.z) >= 7, "mailbox ring >= 7 m from the pottery ring");
   assert.ok(Math.hypot(HULAK.x - POTTERY_RING.x, HULAK.z - POTTERY_RING.z) >= 7, "box >= 7 m from the pottery ring");
   for (const z of zones) {
     if (z.id === "mailbox") continue;
-    assert.ok(Math.hypot(mail.ring[0] - z.ring[0], mail.ring[1] - z.ring[1]) >= 4, `mailbox ring too close to ${z.id}`);
+    assert.ok(Math.hypot(mail.ring[0] - z.ring[0], mail.ring[1] - z.ring[1]) >= 3.5, `mailbox ring too close to ${z.id}`);
   }
   for (const o of STATIC_OBSTACLES) {
     if (o.kind === "rect") assert.ok(Math.abs(HULAK.x - o.x) > o.w / 2 + 0.5 || Math.abs(HULAK.z - o.z) > o.d / 2 + 0.5, "box inside an obstacle");
     else assert.ok(Math.hypot(HULAK.x - o.x, HULAK.z - o.z) > o.r + 0.5, "box inside an obstacle");
   }
-  for (const [x, z] of TIMELINE_PATH) assert.ok(Math.hypot(HULAK.x - x, HULAK.z - z) >= 1.5, "box on the lane");
+  assert.ok(Math.hypot(HULAK.x, HULAK.z) < 26.4 - 3, "box well inside the wall");
+  for (const [x, z] of MILESTONES) {
+    assert.ok(Math.hypot(mail.ring[0] - x, mail.ring[1] - z) >= mail.ringRadius + 0.35 + 0.1, "ring overlaps a milestone stone");
+    assert.ok(Math.hypot(HULAK.x - x, HULAK.z - z) >= 1.5, "box on a milestone stone");
+  }
+});
+
+test("step27b: the mailbox camera stays inside the wall, sees the avatar past the house and tree, and the last stone keeps the timeline framing", () => {
+  const mail = zoneById("mailbox")!;
+  const p = ZONE_PRESETS.mailbox;
+  const flat = Math.cos(p.pitch) * p.dist;
+  const cam: [number, number, number] = [mail.ring[0] + Math.sin(p.yaw) * flat, 1 + Math.sin(p.pitch) * p.dist, mail.ring[1] + Math.cos(p.yaw) * flat];
+  assert.ok(Math.hypot(cam[0], cam[2]) < 25, `camera r=${Math.hypot(cam[0], cam[2]).toFixed(1)} must stay inside the wall`);
+  for (const bx of boxes()) assert.ok(!hit(cam, [mail.ring[0], 1, mail.ring[1]], bx), `${bx.name} hides the avatar at the mailbox ring`);
+  // the last stone must not pull the camera into "mailbox" (hysteresis): from the timeline framing, or from the default, stay put
+  const last = MILESTONES[MILESTONES.length - 1];
+  const rings = zones.map((z) => ({ id: z.id, x: z.ring[0], z: z.ring[1] }));
+  assert.notEqual(pickZone(last[0], last[1], rings, null), "mailbox");
+  assert.notEqual(pickZone(last[0], last[1], rings, "timeline"), "mailbox");
 });

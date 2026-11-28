@@ -93,3 +93,8 @@ export function mapHidden(v: MapVisibility): boolean {
   if (v.cinema || v.cameraMode !== "follow") return true;
   return v.phone && v.bookOpen;
 }
+
+/** Compass turn (degrees, clockwise) from the camera rig: 0 = camera south of its target (map is north-up), 90 = camera east. */
+export function compassDegrees(camX: number, camZ: number, lookX: number, lookZ: number): number {
+  return (Math.atan2(camX - lookX, camZ - lookZ) * 180) / Math.PI;
+}

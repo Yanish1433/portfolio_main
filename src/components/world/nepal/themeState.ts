@@ -14,6 +14,21 @@ export const themeState = {
   shown: 720,
 };
 
+/**
+ * Adaptive-quality switches, read per frame. They never touch anything that changes a shader program (castShadow,
+ * the composer): a program-key flip re-links every lit program (a ~3 s stall). step33.
+ */
+export const quality = {
+  /** Shadow map redrawn ~4x/s instead of every frame (no define change). */
+  lowShadows: false,
+  /** Bloom stays mounted, intensity forced to 0. */
+  bloomOff: false,
+};
+
+export function setQuality(patch: Partial<typeof quality>) {
+  Object.assign(quality, patch);
+}
+
 /** Objects whose look follows the theme, registered by the components that own them. */
 export const themeTargets = {
   halos: [] as { mat: THREE.PointsMaterial; day: number; night: number }[],

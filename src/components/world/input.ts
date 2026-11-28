@@ -14,6 +14,8 @@ export const avatarMotion = {
   dist: 0,
   /** Facing, radians about +Y (0 = +Z). */
   heading: 0,
+  /** Walk / Run clip phase 0..1 (left-foot contact at 0), written by Avatar every frame. */
+  cycle: 0,
 };
 
 /**

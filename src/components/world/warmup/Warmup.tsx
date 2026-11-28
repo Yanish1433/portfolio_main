@@ -12,6 +12,17 @@ import * as THREE from "three";
 import { prewarmDance } from "../dance/danceFx";
 import { prewarmPottery } from "../pottery/potteryWarm";
 import { warmupReady } from "./gate";
+import { forceVisible, installCompileLog } from "./compileLog";
+import { getMaterials } from "../nepal/materials";
+import { themeTargets } from "../nepal/themeState";
+import { weatherWarmTargets } from "../weather/warmTargets";
+
+/** Everything ThemeDriver / the weather hide at load: night lamps, day-only birds, halos, the flame, rain/mist meshes. */
+function hiddenAtLoad() {
+  const objs = [...themeTargets.nightOnly, ...themeTargets.dayOnly, ...weatherWarmTargets];
+  const mats = [...themeTargets.halos.map((h) => h.mat), getMaterials().flame];
+  return { objs, mats };
+}
 
 /**
  * The scene is drawn through the post-processing composer (a render target = linear output) unless bloom is off
@@ -37,6 +48,12 @@ export default function Warmup({ characters = [] }: { characters?: string[] }) {
   const rt = useRef<THREE.WebGLRenderTarget | null>(null);
   const avatarCompiled = useRef(false);
   const dancePrewarmed = useRef(false);
+  const shadowPassed = useRef(false);
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("debug")) return;
+    return installCompileLog(gl as unknown as THREE.WebGLRenderer);
+  }, [gl]);
 
   // Lakhey normally spawns when CharacterInit sees `loaded`, so his GLB, textures and skinned shaders used to load 2 s
   // INTO the fly-in. Spawn him now, behind the loading screen (no spawn dance yet: that is bumped with `loaded`).
@@ -59,7 +76,11 @@ export default function Warmup({ characters = [] }: { characters?: string[] }) {
     try {
       g.setRenderTarget(rt.current);
       const r = gl as unknown as { compileAsync?: (s: unknown, c: unknown) => Promise<unknown> };
-      if (r.compileAsync) r.compileAsync(scene, camera).then(finish, finish);
+      if (r.compileAsync) {
+        const hid = hiddenAtLoad();
+        // the hidden things are shown only while compileAsync collects its materials (synchronously), then restored
+        forceVisible(hid.objs, hid.mats, () => r.compileAsync!(scene, camera)).then(finish, finish);
+      }
       else {
         gl.compile(scene, camera);
         finish();
@@ -90,7 +111,14 @@ export default function Warmup({ characters = [] }: { characters?: string[] }) {
           if ((o as THREE.SkinnedMesh).isSkinnedMesh && [(o as THREE.Mesh).material].flat().some((m) => m?.name === "Skin")) avatar.current = true;
         });
         g.setRenderTarget(rt.current);
-        g.compile(scene, camera);
+        const hid = hiddenAtLoad();
+        forceVisible(hid.objs, hid.mats, () => g.compile(scene, camera));
+        if (avatar.current && !shadowPassed.current) {
+          // One real frame with everything shown: builds the shadow-depth programs of the casters that appear later
+          // (night-only meshes, the alpha-cut tree's depth material) which compile() does not cover.
+          shadowPassed.current = true;
+          forceVisible(hid.objs, hid.mats, () => g.render(scene, camera));
+        }
         if (avatar.current) {
           avatarCompiled.current = true; // a compile ran with the avatar already in the scene
           if (!dancePrewarmed.current) {

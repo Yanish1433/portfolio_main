@@ -1,6 +1,6 @@
 "use client";
 
-import { dprCap } from "./touchControls";
+import { dprRange } from "./touchControls";
 import * as THREE from "three";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -30,7 +30,7 @@ import Threads from "./wheels/ThreadsLayer";
 import Warmup from "./warmup/Warmup";
 import Pottery from "./pottery/Pottery";
 import Guestbook from "./guestbook/Guestbook";
-import { themeTargets } from "./nepal/themeState";
+import { setQuality, themeTargets } from "./nepal/themeState";
 import { initTime, useWorld } from "@/store/world";
 
 const KEY_MAP: KeyboardControlsEntry<Controls>[] = [
@@ -132,11 +132,8 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const [coarse] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
-  // Desktop: never below 1 (jaggies), and capped at 1.5 while the composer's MSAA x4 runs.
-  const [minDpr] = useState(() => (coarse ? 0.75 : 1));
-  const [maxDpr] = useState(() =>
-    Math.max(minDpr, dprCap(coarse, typeof window !== "undefined" ? window.devicePixelRatio : 1)),
-  );
+  // step32: never below 1.0 (Lakhey stays crisp; the scene is cut elsewhere), capped at 1.5.
+  const [{ min: minDpr, max: maxDpr }] = useState(() => dprRange(coarse, typeof window !== "undefined" ? window.devicePixelRatio : 1));
   const [dpr, setDpr] = useState(maxDpr);
   // step21a: the adaptive-quality monitor only starts after the fly-in. During loading it measured the shader-compile
   // stalls as a slow machine, declined (bloom off + shadows off) and so re-linked EVERY program in the middle of the fly-in.
@@ -150,7 +147,6 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
   // ?tm=aces|agx|neutral: compare tone mappers (debug).
   const [tone, setTone] = useState<ToneName>(DEFAULT_TONE);
   const [exposure, setExposure] = useState(DEFAULT_EXPOSURE);
-  const [shadows, setShadows] = useState(true);
   const [bloom, setBloom] = useState(!coarse);
   // ?perf=off disables adaptive quality (used by the headless screenshot check).
   const [adaptive, setAdaptive] = useState(true);
@@ -184,12 +180,14 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
             onChange={({ factor }) => {
               // factor is 0..1: scale pixel ratio between 0.75 and the device max.
               setDpr(minDpr + (maxDpr - minDpr) * factor);
-              setShadows(factor > 0.35);
+              setQuality({ lowShadows: factor <= 0.35 }); // step33: never castShadow / unmount the composer (re-links every program)
             }}
-            onDecline={() => setBloom(false)}
+            onDecline={() => {
+              setQuality({ bloomOff: true });
+            }}
           />
         )}
-        <ThemeDriver shadows={shadows} reducedMotion={reducedMotion} hiShadow={!coarse} />
+        <ThemeDriver reducedMotion={reducedMotion} hiShadow={!coarse} />
         <Sky />
         <Weather reducedMotion={reducedMotion} lite={!liveVideo} />
         <Suspense fallback={null}>

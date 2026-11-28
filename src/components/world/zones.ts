@@ -88,10 +88,6 @@ export const PATIS = [
 ];
 /** Recruiter tea stall (front faces west toward its ring). */
 export const TEA_STALL = { x: 5, z: 16, w: 3, d: 2.4, rot: -Math.PI / 2 };
-/** Hulak (post box) on the west walk between the school courtyard and the timeline lane, facing the plaza (step27: moved away from the potter's corner). */
-export const HULAK = { x: -13, z: 4.5 };
-/** The Contact ring sits 1.8 m east of the box (toward the plaza), so the two can never drift apart. */
-export const HULAK_RING: [number, number] = [HULAK.x + 1.8, HULAK.z];
 /** "Recruiter Chiya Pasal" sign board (clickable). */
 export const TEA_SIGN = { x: 3.0, y: 1.75, z: 18.2 };
 
@@ -173,6 +169,21 @@ export const TIMELINE_PATH: [number, number][] = [
 ];
 /** Stone milestone markers along the lane (north-west side): one per stop of the captain's journey (journey.ts), the last one is "Next milestone". */
 export const MILESTONES: [number, number][] = stonePositions(TIMELINE_PATH, JOURNEY.length);
+
+/**
+ * Hulak (post box) at the END of the Journey timeline lane (step27b): the last point of TIMELINE_PATH, pushed on along the
+ * lane's own direction. TIMELINE_PATH itself is not lengthened (the stones are spread over its total length).
+ */
+const PATH_END = TIMELINE_PATH[TIMELINE_PATH.length - 1];
+const PATH_DIR = (() => {
+  const [px, pz] = TIMELINE_PATH[TIMELINE_PATH.length - 2];
+  const l = Math.hypot(PATH_END[0] - px, PATH_END[1] - pz);
+  return [(PATH_END[0] - px) / l, (PATH_END[1] - pz) / l] as const;
+})();
+/** The box stands 1.8 m beyond the path end, facing back down the lane (Town.tsx faces it at its ring). */
+export const HULAK = { x: PATH_END[0] + PATH_DIR[0] * 1.8, z: PATH_END[1] + PATH_DIR[1] * 1.8 };
+/** The Contact ring is 0.3 m past the path end, between the last milestone and the box. */
+export const HULAK_RING: [number, number] = [PATH_END[0] + PATH_DIR[0] * 0.3, PATH_END[1] + PATH_DIR[1] * 0.3];
 
 // --- Footprints -> obstacles ---------------------------------------------
 

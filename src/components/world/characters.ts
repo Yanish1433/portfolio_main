@@ -53,8 +53,8 @@ export const characterById = (id: string | null | undefined) => CHARACTERS.find(
  * changing the clips.
  */
 export const GAIT_CLIPS = {
-  walk: { name: "Walk", duration: 32 / 30, speed: 1.2438 },
-  run: { name: "Run", duration: 21 / 30, speed: 4.2811 },
+  walk: { name: "Walk", duration: 32 / 30, speed: 1.2519 },
+  run: { name: "Run", duration: 22 / 30, speed: 3.2013 },
 } as const;
 
 /** Playback rate that makes a clip's feet travel at `speed` world m/s (no sliding). */

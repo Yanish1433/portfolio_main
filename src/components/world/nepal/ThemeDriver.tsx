@@ -9,13 +9,15 @@ import * as THREE from "three";
 import { playerPos } from "../input";
 import { getEnvironment, getMaterials, occlusion, timeUniform } from "./materials";
 import { skyUniforms } from "./Sky";
-import { themeState, themeTargets } from "./themeState";
+import { quality, themeState, themeTargets } from "./themeState";
 import { charMaterials, charRim } from "../lookdev";
 import { timeToLook, DAY_MINUTES } from "./timeLook";
 import { weather } from "../weather/weatherState";
 import { AVATAR_SCALE } from "../characters";
 import { currentMinutes, initFlow, isPaused, subscribe } from "@/lib/time/flow";
 import { useWorld } from "@/store/world";
+import { todAt } from "@/lib/time/clock";
+import { setTod } from "@/lib/sound/ambience";
 
 const POOL = 4;
 
@@ -74,11 +76,9 @@ const _v = new THREE.Vector3();
 const _buf = new THREE.Vector2();
 
 export default function ThemeDriver({
-  shadows,
   reducedMotion,
   hiShadow = false,
 }: {
-  shadows: boolean;
   reducedMotion: boolean;
   /** Desktop: 2048 shadow map for a crisp character self-shadow. */
   hiShadow?: boolean;
@@ -88,6 +88,8 @@ export default function ThemeDriver({
   const hemi = useRef<THREE.HemisphereLight>(null);
   const points = useRef<(THREE.PointLight | null)[]>([]);
   const lastPool = useRef(-1);
+  const lastShadow = useRef(0);
+  const lastTod = useRef("");
   const { gl, scene } = useThree();
   const m = getMaterials();
 
@@ -123,6 +125,12 @@ export default function ThemeDriver({
     } else {
       const diff = ((goal - themeState.shown + DAY_MINUTES * 1.5) % DAY_MINUTES) - DAY_MINUTES / 2;
       themeState.shown = Math.abs(diff) < 2 ? goal : (themeState.shown + diff * (1 - Math.exp(-dt * 7)) + DAY_MINUTES) % DAY_MINUTES;
+    }
+    // sound beds follow the time of day (a string compare per frame; the call only when it changes)
+    const tod = todAt(themeState.shown);
+    if (tod !== lastTod.current) {
+      lastTod.current = tod;
+      setTod(tod);
     }
     const look = timeToLook(themeState.shown);
     const t = look.t;
@@ -182,7 +190,13 @@ export default function ThemeDriver({
       o.visible = dayK > 0.01 && t <= 0.5;
       o.scale.setScalar(Math.max(dayK, 0.001));
     }
-    if (themeTargets.bloom) themeTargets.bloom.intensity = L(DAY.bloom, NIGHT.bloom);
+    if (themeTargets.bloom) themeTargets.bloom.intensity = quality.bloomOff ? 0 : L(DAY.bloom, NIGHT.bloom);
+    // low-quality shadows: redraw the map 4x/s (autoUpdate is not part of the program key, castShadow is)
+    gl.shadowMap.autoUpdate = !quality.lowShadows;
+    if (quality.lowShadows && state.clock.elapsedTime - lastShadow.current > 0.25) {
+      lastShadow.current = state.clock.elapsedTime;
+      gl.shadowMap.needsUpdate = true;
+    }
     for (const g of themeTargets.glows) {
       const k = L(g.day, g.night);
       if (g.mat instanceof THREE.MeshStandardMaterial) g.mat.emissiveIntensity = k;
@@ -191,7 +205,7 @@ export default function ThemeDriver({
 
     // character look-dev
     charRim.uRimColor.value.lerpColors(RIM_DAY, RIM_NIGHT, t);
-    charRim.uRimInt.value = L(RIM_DAY_I, RIM_NIGHT_I);
+    charRim.uRimInt.value = L(RIM_DAY_I, RIM_NIGHT_I) * charRim.boost;
     for (const c of charMaterials) c.mat.envMapIntensity = L(c.day, c.night);
 
     // pooled point lights at the lamps nearest the player (re-picked ~4x/s)
@@ -222,7 +236,7 @@ export default function ThemeDriver({
         ref={sun}
         color={DAY.sun}
         intensity={DAY.sunI}
-        castShadow={shadows}
+        castShadow
         shadow-mapSize={hiShadow ? [2048, 2048] : [1024, 1024]}
         shadow-camera-left={-17}
         shadow-camera-right={17}

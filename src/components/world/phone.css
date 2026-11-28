@@ -9,7 +9,8 @@
   display: none;
 }
 
-@media (max-width: 480px), (pointer: coarse) and (max-height: 500px) {
+/* step32: the pill rows collapse behind ⋯ up to 1100 px (tablets: a middle layout; the rest stays desktop-like) */
+@media (max-width: 1100px), (pointer: coarse) and (max-height: 500px) {
   .ph-menu {
     display: block;
     position: absolute;
@@ -112,6 +113,14 @@
     min-width: 44px;
   }
 
+  /* the mini-map takes the freed top-right corner */
+  .ph-minimap {
+    top: max(12px, env(safe-area-inset-top)) !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+  }
+}
+
+@media (max-width: 480px), (pointer: coarse) and (max-height: 500px) {
   /* the action cluster: Dance / 360 / Map, bottom right */
   .ph-actions {
     display: flex;
@@ -185,5 +194,22 @@
     padding-right: calc(232px + env(safe-area-inset-right)) !important;
     padding-left: calc(140px + env(safe-area-inset-left)) !important;
     max-height: 70dvh;
+  }
+}
+
+/* step32: every touch device (phones AND tablets) gets 44 px tap targets on the small town controls */
+/* in Tailwind's utilities layer: layered !important (the chips' !min-h-0) beats unlayered !important */
+@layer utilities {
+  @media (pointer: coarse), (max-width: 1100px) {
+    html body [data-robot-guide],
+    html body [aria-label="Show a group of skills"] button,
+    html body [data-robot-chat] button,
+    html body [data-robot-chat] input {
+      min-height: 44px !important;
+      max-height: none !important;
+    }
+    html body [data-robot-guide] {
+      min-width: 44px;
+    }
   }
 }

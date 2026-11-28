@@ -29,6 +29,8 @@ import {
 } from "../zones";
 import { MAT_KEYS, Parts, T, beam, box, lathe, plane, seeded, type MatKey } from "./geom";
 import { WALL_MID, wallSegments } from "./wallRing";
+import { fallAnchors } from "./islandGeo";
+import { registerSpot } from "@/lib/sound";
 import {
   COL,
   buildBell,
@@ -390,6 +392,14 @@ export default function Town() {
   const town = useMemo(buildTown, []);
   const ground = useMemo(groundGeometry, []);
   const m = getMaterials();
+  // step29c sound spots (registered once): the waterfalls on the rim (22 m -> full at 4 m), the pond, the market lane, the plaza flags
+  useEffect(() => {
+    const offs = fallAnchors().map((a, i) => registerSpot(`waterfall:${i}`, { x: a.x, z: a.z }, 22));
+    offs.push(registerSpot("pond", { x: POND.x, z: POND.z }, 12));
+    offs.push(registerSpot("market", { x: (MARKET.stalls[0].x + MARKET.stalls[MARKET.stalls.length - 1].x) / 2, z: MARKET.stallZ }, 14));
+    offs.push(registerSpot("flag:plaza", { x: PAGODA.x, z: PAGODA.z }, 10));
+    return () => offs.forEach((f) => f());
+  }, []);
   return (
     <group>
       <mesh geometry={ground} material={m.ground} receiveShadow />

@@ -9,6 +9,7 @@ import { useFrame } from "@react-three/fiber";
 import { useWorld } from "@/store/world";
 import { playerPos } from "../input";
 import { findPath } from "../nav";
+import { play } from "@/lib/sound";
 import { arrivedAt, footprintsAlong, GUIDE_TTL_MS, MAX_FOOTPRINTS, passedIndex, type Footprint } from "./footprints";
 
 const FOOT_Y = 0.09;
@@ -106,6 +107,7 @@ export default function GuideFootprints() {
       side.setX(i, f.left ? 1 : -1);
     });
     m.count = fps.length;
+    play("pitter");
     m.instanceMatrix.needsUpdate = true;
     idx.needsUpdate = true;
     side.needsUpdate = true;

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import styles from "./recruiter.module.css";
+import { play } from "@/lib/sound";
 import { btnClass, errClass, fieldClass, labelClass, WaxSeal } from "@/components/book";
 import { buildPayload, isSuccess, validateContact, WEB3FORMS_URL, type ContactErrors } from "./contactSubmit";
 
@@ -53,7 +54,10 @@ export function ContactForm({ githubUrl, variant = "page", night = false }: { gi
         body: JSON.stringify(buildPayload(key as string, fields, data.get("botcheck") === "on")),
       });
       const json = await res.json().catch(() => null);
-      if (isSuccess(res.ok, json)) setStatus("success");
+      if (isSuccess(res.ok, json)) {
+        setStatus("success");
+        play("coin");
+      }
       else {
         setServerMsg(json && typeof json.message === "string" ? json.message : "");
         setStatus("error");

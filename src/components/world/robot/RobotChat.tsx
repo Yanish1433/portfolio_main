@@ -9,6 +9,7 @@ import { ask, greet, openGuideNow } from "./actions";
 import GuideChip from "./GuideChip";
 import { hotkeyAllowed, outsideClickCloses, walkedAway } from "./guideRules";
 import { playerPos } from "../input";
+import { play } from "@/lib/sound";
 import { robotMotion } from "./robotStore";
 import { useRobot } from "./robotStore";
 
@@ -126,6 +127,7 @@ export default function RobotChat() {
     const msg = text.trim();
     if (!msg || thinking) return;
     setText("");
+    play("ui.tick");
     void ask(msg);
   };
 

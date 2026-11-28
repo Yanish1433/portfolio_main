@@ -165,10 +165,15 @@ def apply_pose(arm, pose, sway=0.0, lift=0.0, ground=True, off=(0.0, 0.0), drop=
     return drop
 
 
+_REC = None          # list of (frame, Head world matrix) while a clip is generated (feeds bake_hair)
+
+
 def key_all(arm, frame):
     for pb in arm.pose.bones:
         pb.keyframe_insert("rotation_quaternion", frame=frame)
     C.pbone(arm, "Hips").keyframe_insert("location", frame=frame)
+    if _REC is not None:
+        _REC.append((frame, arm.matrix_world @ C.pbone(arm, "Head").matrix))
 
 
 # ----------------------------------------------------------------------------- grip measurement
@@ -390,6 +395,93 @@ def body_pose(P):
     return pose
 
 
+# ----------------------------------------------------------------------------- hair secondary motion
+# The mane is 3 chains (L / C / R) x 3 bones (HairX1..3, X1 child of Head). Each chain joint is a damped spring
+# toward its rest spot in the Head frame (stiff at the root, loose at the tip), the segment lengths are kept, and the
+# bone rotations are the swing that carries each bone's rest direction onto the simulated segment. So the mane lags the
+# head / torso by a few frames, swings out on turns and spins, bounces on stomps and settles with overshoot.
+HAIR_K = (90.0, 55.0, 35.0)          # spring stiffness (1/s^2) joint 1..3
+HAIR_ZETA = (0.30, 0.26, 0.22)       # damping ratio
+
+
+def bake_hair(arm, recs, periodic, fade=None):
+    """Simulate + key the hair bones of the CURRENT action. recs = [(frame, Head world matrix)] (one per key_all)."""
+    if C.PREFIX + "HairC1" not in arm.pose.bones:
+        return
+    mw = arm.matrix_world
+    head = C.pbone(arm, "Head")
+    Mh0 = mw @ head.bone.matrix_local
+    Mh0i = Mh0.inverted()
+    Rh0i = Mh0.to_3x3().inverted()
+    bones, J, D, L = {}, {}, {}, {}
+    for ch in "LCR":
+        bl = [C.pbone(arm, f"Hair{ch}{k}") for k in (1, 2, 3)]
+        pts = [Mh0i @ (mw @ bl[0].bone.head_local)] + [Mh0i @ (mw @ b.bone.tail_local) for b in bl]
+        bones[ch], J[ch] = bl, pts
+        D[ch] = [(pts[k + 1] - pts[k]).normalized() for k in range(3)]
+        L[ch] = [(pts[k + 1] - pts[k]).length for k in range(3)]
+    steps = recs[:-1] if periodic else recs
+    n = len(steps)
+    frames = [f for f, _ in steps]
+    mats = [m for _, m in steps]
+    sub = 6
+    dt = 1.0 / (FPS * sub)
+    pos = {ch: [mats[0] @ j for j in J[ch]] for ch in "LCR"}
+    vel = {ch: [Vector((0, 0, 0)) for _ in range(4)] for ch in "LCR"}
+    keys = {}
+    last_q = {}
+    for cyc in range(6 if periodic else 1):
+        final = cyc == (5 if periodic else 0)
+        for i in range(n):
+            M0 = mats[i]
+            M1 = mats[(i + 1) % n] if periodic else mats[min(i + 1, n - 1)]
+            if final:
+                Wh = M0.to_3x3() @ Rh0i
+                fd = 1.0 if fade is None else fade(frames[i])
+                for ch in "LCR":
+                    p = pos[ch]
+                    p[0] = M0 @ J[ch][0]
+                    Wpar = Wh
+                    for k in range(3):
+                        v = (p[k + 1] - p[k]).normalized()
+                        rd = (M0.to_3x3() @ D[ch][k]).normalized()
+                        sq = Quaternion().slerp(rd.rotation_difference(v), fd)
+                        Wk = sq.to_matrix() @ Wh
+                        q = q_from_R(arm, bones[ch][k], Wpar.inverted() @ Wk)
+                        key = (ch, k)
+                        if key in last_q and q.dot(last_q[key]) < 0:
+                            q = -q
+                        last_q[key] = q
+                        keys.setdefault(key, {})[frames[i]] = q
+                        Wpar = Wk
+            for s_ in range(sub):                              # integrate toward the next frame's targets
+                a = (s_ + 1) / sub
+                for ch in "LCR":
+                    p, vl = pos[ch], vel[ch]
+                    p[0] = (M0 @ J[ch][0]).lerp(M1 @ J[ch][0], a)
+                    for k in (1, 2, 3):
+                        tgt = (M0 @ J[ch][k]).lerp(M1 @ J[ch][k], a)
+                        w2 = HAIR_K[k - 1]
+                        vl[k] += ((tgt - p[k]) * w2 - vl[k] * (2 * HAIR_ZETA[k - 1] * math.sqrt(w2))) * dt
+                        p[k] = p[k] + vl[k] * dt
+                    for k in (1, 2, 3):                         # keep the segment lengths
+                        d = p[k] - p[k - 1]
+                        new = p[k - 1] + d.normalized() * L[ch][k - 1]
+                        vl[k] += (new - p[k]) / dt * 0.5
+                        p[k] = new
+    for (ch, k), per in keys.items():
+        pb = bones[ch][k]
+        pb.rotation_mode = "QUATERNION"
+        fr = sorted(per)
+        for f in fr:
+            pb.rotation_quaternion = per[f]
+            pb.keyframe_insert("rotation_quaternion", frame=f)
+        if periodic:                                           # last key = first key (seamless loop)
+            pb.rotation_quaternion = per[fr[0]]
+            pb.keyframe_insert("rotation_quaternion", frame=fr[-1] + 1)
+    C.log("hair baked", len(keys), "bones", "frames", len(frames))
+
+
 # ----------------------------------------------------------------------------- periodic tables
 def cyc(rows, q):
     """Periodic cubic Hermite through rows[(phase, v0, v1, ...)]; phases ascend over [0, 1) and row 0 is phase 0."""
@@ -414,8 +506,8 @@ def cyc(rows, q):
 
 # (leg phase, thigh pitch, knee flexion, world foot pitch). Phase 0 = this foot's contact.
 RUN_LEG = [
-    (0.00, -40, 14, -6), (0.09, -25, 32, 0), (0.19, -3, 43, 2), (0.30, 21, 22, 16), (0.38, 35, 8, 34),
-    (0.48, 34, 46, 38), (0.58, 16, 88, 34), (0.70, -12, 86, 26), (0.80, -34, 62, 16), (0.90, -42, 32, 4),
+    (0.00, -28, 14, -6), (0.09, -20, 24, 0), (0.19, -2, 32, 2), (0.30, 16, 22, 16), (0.38, 26, 12, 34),
+    (0.48, 28, 52, 38), (0.58, 12, 104, 34), (0.70, -18, 100, 26), (0.80, -46, 80, 16), (0.90, -38, 44, 4),
 ]
 WALK_LEG = [
     (0.00, -26, 4, -12), (0.12, -14, 14, 0), (0.25, 0, 10, 0), (0.40, 16, 6, 6), (0.52, 24, 18, 22),
@@ -423,12 +515,12 @@ WALK_LEG = [
 ]
 
 GAITS = {
-    "Run": dict(frames=21, legs=RUN_LEG, stance=0.38, thmax=40, lean=6.5, spine_lean=3, hyaw=9, cyaw=13,
-                arm=52, elbow=92, elbow_var=16, sway=0.016, roll=2.5, air=0.06, air_win=(0.38, 0.50),
-                head_pitch=3.0, abd=22, fist=0.55, lock_v=4.2811),
-    "Walk": dict(frames=32, legs=WALK_LEG, stance=0.62, thmax=26, lean=1.5, spine_lean=1, hyaw=5, cyaw=5,
-                 arm=17, elbow=20, elbow_var=6, sway=0.026, roll=2.0, air=0.0, air_win=(0, 0),
-                 head_pitch=0.0, abd=24),
+    "Run": dict(frames=22, legs=RUN_LEG, stance=0.38, thmax=40, lean=8.5, spine_lean=2.5, hyaw=8, cyaw=12,
+                arm=46, elbow=90, elbow_var=14, sway=0.016, roll=4.5, air=0.045, air_win=(0.38, 0.50),
+                head_pitch=7.0, abd=20, fist=0.55, lock_v=3.2),
+    "Walk": dict(frames=32, legs=WALK_LEG, stance=0.62, thmax=26, lean=2.0, spine_lean=1, hyaw=6, cyaw=8,
+                 arm=21, elbow=18, elbow_var=7, sway=0.026, roll=3.0, air=0.0, air_win=(0, 0),
+                 head_pitch=1.0, abd=24),
 }
 
 
@@ -553,6 +645,9 @@ def make_gait(arm, name, g):
     foot_low = {"L": [], "R": []}
     hips_z, sole_tr = [], []
     lock_v = g.get("lock_v")
+    global _REC
+    _REC = []
+    fz = {"L": [], "R": []}
     td = {}
     if lock_v:   # touchdown ball position of each foot (left at phase 0, right at 0.5)
         for sd, ph in (("L", 0.0), ("R", 0.5)):
@@ -574,6 +669,8 @@ def make_gait(arm, name, g):
                     prm, _ = solve_foot(arm, prm, sd, tgt, w, drop, lift, (0.0, 0.0), sway, use_z=False)
             apply_pose(arm, body_pose(prm), sway=sway, lift=lift, ground=True)
         key_all(arm, f)
+        for s_ in "LR":
+            fz[s_].append(foot_state(arm, s_)[1])
         hips_z.append((arm.matrix_world @ C.pbone(arm, "Hips").head).z)
         sole_tr.append(sole_world(arm))
         for s, side in (("L", "Left"), ("R", "Right")):
@@ -583,6 +680,14 @@ def make_gait(arm, name, g):
     act = arm.animation_data.action
     act.name = name
     act.use_fake_user = True
+    bake_hair(arm, _REC, periodic=True)
+    _REC = None
+    # contact phase contract (Avatar drives Walk and Run with ONE shared phase): left foot down at u=0, right at u=0.5
+    assert n % 2 == 0, "gait frame count must be even so the right contact lands on a key"
+    assert fz["L"][0] < 0.02 and fz["R"][n // 2] < 0.02, (name, "contact phase", fz["L"][0], fz["R"][n // 2])
+    C.log(name, "hips z per frame (cm)", [round(100 * z) for z in hips_z])
+    C.log(name, "contact phase OK: L sole z at u=0", round(fz["L"][0], 4), "R at u=0.5", round(fz["R"][n // 2], 4),
+          "hips bob (cm)", round(100 * (max(hips_z) - min(hips_z)), 1))
     # ground speed: slope of the planted foot's ankle (it moves backward, +Y, at the ground speed)
     speeds = []
     for s in ("L", "R"):
@@ -748,15 +853,58 @@ def dance_keys():
     key(418, idle_stand(knL=8, knR=8, lean=76, cpt=26, npt=52, aabR=40, aswR=-20, aflR=24, pside=-55,
                         pfwd=-10, aabL=38, aswL=70, aflL=104, **SW), hy=0.15, seg=("SINE", "EASE_OUT"))  # DEEP BOW
     key(428, idle_stand(knL=8, knR=8, lean=78, cpt=26, npt=54, aabR=40, aswR=-20, aflR=24, pside=-55,
-                        pfwd=-10, aabL=38, aswL=70, aflL=104, **SW), hy=0.15)             # hold
+                        pfwd=-10, aabL=38, aswL=70, aflL=104, **SW), hy=0.15, plant="")    # hold; feet released so the rise ends EXACTLY on Idle
     key(441, dict(IDLE_KEY, **SW))                                                        # rise and settle: Idle
     key(450, dict(IDLE_KEY, **SW))
     return K
 
 
 # per-parameter lag (frames) for follow-through: the head, forearms and wrists trail the body
-LAG = {"nyaw": 4, "npt": 4, "nrl": 4, "aflL": 3, "aflR": 3, "wxL": 3, "wxR": 3, "wyL": 3, "wyR": 3, "wzL": 3,
-       "wzR": 3, "pside": 2, "pfwd": 2}
+LAG = {"nyaw": 4, "npt": 4, "nrl": 4, "aflL": 3, "aflR": 2, "wxL": 3, "wxR": 3, "wyL": 3, "wyR": 3, "wzL": 3,
+       "wzR": 3, "pside": 3, "pfwd": 3, "crl": 2, "cyaw": 1}
+
+
+def _ss(u):
+    u = min(max(u, 0.0), 1.0)
+    return u * u * (3 - 2 * u)
+
+
+SPIN_F0, SPIN_F1, SPIN_A0, SPIN_A1 = 245, 278, -32.0, 360.0
+
+
+def dance_overlay(P, f):
+    """Realism layers on top of the keyed choreography (the contract frames are untouched: every layer is 0 at
+    frames 0..14 and 436..450; the bang phrase 244..380 only gets the head nod, so the pole IK is unaffected).
+    Returns the extra hip sway (m)."""
+    env = _ss((f - 14) / 16.0) * (1.0 - _ss((f - 424) / 12.0))
+    m = env * (1.0 - _ss((f - 238) / 6.0) * (1.0 - _ss((f - 380) / 8.0))) * (1.0 - _ss((f - 394) / 8.0))
+    beat = 2 * math.pi * (f - 306) / 18.0                       # +1 on the pole strikes (100 bpm)
+    P["npt"] += env * 2.4 * (0.5 + 0.5 * math.cos(beat))        # subtle head nod on the beat
+    ph = 2 * math.pi * f / 36.0                                 # weight passes from foot to foot every 2 beats
+    P["hrl"] += m * -2.5 * math.sin(ph + 0.4)
+    P["crl"] += m * 1.8 * math.sin(ph + 0.9)
+    P["hyaw"] += m * 3.0 * math.sin(ph)
+    P["cyaw"] += -m * 4.5 * math.sin(ph)                         # torso counter-rotates against the pelvis
+    for fl in (107, 173, 278):                                  # knee bend + settle on every landing
+        t = f - fl
+        if 0 <= t < 16:
+            a = math.sin(math.pi * t / 16.0) * (1.0 - t / 16.0) * 1.7
+            P["knL"] += 12 * a
+            P["knR"] += 12 * a
+            P["lean"] += 3 * a
+            P["cpt"] += 2 * a
+    for st in (35, 72, 138):                                    # anticipation dip, then the chest settles after
+        t = f - (st - 14)
+        if 0 <= t <= 10:
+            d = math.sin(math.pi * t / 10.0)
+            P["knL"] += 9 * d
+            P["lean"] += 2 * d
+        t2 = f - st
+        if 0 <= t2 < 18:
+            P["cpt"] += 3.0 * math.exp(-t2 / 5.0) * math.cos(0.9 * t2)
+    if SPIN_F0 <= f <= SPIN_F1:                                 # spin eases in and out (same end angle)
+        P["spin"] = SPIN_A0 + (SPIN_A1 - SPIN_A0) * _ss((f - SPIN_F0) / float(SPIN_F1 - SPIN_F0))
+    return m * 0.012 * math.sin(ph)
 
 
 class ParamTable:
@@ -814,7 +962,8 @@ class ParamTable:
 
     def sample(self, f):
         P = {n: self.value(n, f - LAG.get(n, 0)) for n in self.vals if n not in ("lift", "sway", "hy")}
-        return P, self.value("lift", f), self.value("sway", f), self.value("hy", f)
+        extra = dance_overlay(P, f)
+        return P, self.value("lift", f), self.value("sway", f) + extra, self.value("hy", f)
 
     def plant_at(self, f):
         """(planted set, {side: lock weight}); a foot leaving the floor is released over 6 frames."""
@@ -833,6 +982,8 @@ class ParamTable:
 def make_dance(arm):
     import numpy as np
     arm.animation_data.action = None
+    global _REC
+    _REC = []
     keys = dance_keys()
     T = ParamTable(keys)
     N = keys[-1]["f"]
@@ -880,6 +1031,8 @@ def make_dance(arm):
     act = arm.animation_data.action
     act.name = "Dance"
     act.use_fake_user = True
+    bake_hair(arm, _REC, periodic=False, fade=lambda f: 1.0 - _ss((f - 430) / 11.0))
+    _REC = None
     for f in sorted(BANG_LOG):
         if f in BANG_IMPACTS or f % 6 == 0:
             C.log("BANG", f, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in BANG_LOG[f].items()})
@@ -895,6 +1048,33 @@ def _fcurves(act):
             for bag in strip.channelbags:
                 out.extend(bag.fcurves)
     return out
+
+
+def check_dance_contract(idle, dance):
+    """Asserts: bangs land the pole tip on the floor, first/last frame == Idle t=0, dance length unchanged."""
+    N = 450
+    for F in BANG_IMPACTS:
+        b = BANG_LOG[F]
+        C.log("CONTRACT bang", F, "tip z (cm)", round(b["tipz"] * 100, 2), "grip err (cm)", round(b["err"] * 100, 2))
+        assert abs(b["tipz"]) <= 0.01, ("bang tip not on the floor", F, b)   # grip err (pre-existing ~1.2 cm) is only logged
+    idle_fc = {(fc.data_path, fc.array_index): fc for fc in _fcurves(idle)}
+    worst = 0.0
+    worst_loc = 0.0
+    for fc in _fcurves(dance):
+        ref = idle_fc.get((fc.data_path, fc.array_index))
+        if ref is None:
+            continue
+        for fr in (0, N):
+            d = abs(fc.evaluate(fr) - ref.evaluate(0))
+            if d > 1e-3:
+                C.log("CONTRACT end diff", fc.data_path, fc.array_index, "frame", fr, round(d, 4))
+            if fc.data_path.endswith("location"):
+                worst_loc = max(worst_loc, d)
+            else:
+                worst = max(worst, d)
+    C.log("CONTRACT first/last frame vs Idle t=0: max quat diff", worst, "max hips loc diff (m)", worst_loc)
+    assert worst < 1e-3, ("dance ends differ from Idle", worst)
+    assert dance.frame_range[1] - dance.frame_range[0] == N, "dance length changed"
 
 
 # ----------------------------------------------------------------------------- entry point
@@ -919,8 +1099,13 @@ def make_clips(arm):
     walk = make_gait(arm, "Walk", GAITS["Walk"])
     run = make_gait(arm, "Run", GAITS["Run"])
     GAIT_INFO["Grip"] = GRIP.update(grip_info(arm)) or dict(GRIP)
-    dance = make_dance(arm)
-    C.log("Grip", GAIT_INFO["Grip"])
+    import os
+    if os.environ.get("SKIP_DANCE"):
+        dance = idle
+    else:
+        dance = make_dance(arm)
+        C.log("Grip", GAIT_INFO["Grip"])
+        check_dance_contract(idle, dance)
     bpy.ops.object.mode_set(mode="OBJECT")
     for o in meshes:
         o.hide_viewport = False

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { play } from "@/lib/sound";
 import { CONTACT_INFO, useWorld } from "@/store/world";
 import { pointerClaim } from "../input";
 import { HIRE_LANTERN as L } from "./lanternSpec";
@@ -130,6 +131,7 @@ export default function HireLantern({ reducedMotion }: { reducedMotion: boolean 
     const s = useWorld.getState();
     if (s.cinema || s.cameraMode !== "follow") return; // not while a video or the eagle view is up
     s.openInfo(CONTACT_INFO);
+    play("whoomph");
   };
 
   return (

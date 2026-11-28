@@ -6,6 +6,7 @@ import { useWorld } from "@/store/world";
 import { occlusion } from "../nepal/materials";
 import { pickSuggestion } from "./actions";
 import { useRobot } from "./robotStore";
+import { play } from "@/lib/sound";
 import GuideChip from "./GuideChip";
 
 const MARGIN = 16;
@@ -116,6 +117,7 @@ export default function RobotBubble({ reducedMotion }: { reducedMotion: boolean 
 
   useEffect(() => {
     if (!line) return;
+    play("robot.boop");
     if (reducedMotion) {
       setShown(line.text.length);
       return;

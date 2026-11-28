@@ -34,6 +34,7 @@ import MiniMap from "./minimap/MiniMap";
 import { btnClass, cardClass, pillClass, rowClass } from "@/components/book";
 import PotteryHudHost from "./pottery/PotteryHudHost";
 import Passport, { PassportButton, PassportPhoneButton } from "./passport/Passport";
+import { SoundToggle } from "@/lib/sound/SoundToggle";
 import "./phone.css";
 import { WheelCard, SkillFilterBar, WheelHint } from "./wheels/WheelUi";
 
@@ -454,7 +455,7 @@ function AvatarControls() {
   }, []);
   if (!character) return null;
   return (
-    <div className="absolute left-4 top-4 z-20 flex items-center gap-2">
+    <div data-hud="left-pills" className="absolute left-4 top-4 z-20 flex items-center gap-2">
       <button
         type="button"
         className={`${pill} [@media(pointer:coarse)]:max-[480px]:hidden`}
@@ -505,7 +506,7 @@ function PhoneMenu({ children }: { children: React.ReactNode }) {
         if (b && b !== btn.current && !b.hasAttribute("aria-haspopup") && !b.hasAttribute("aria-expanded") && !b.closest("[role=menu],[data-time-pop]")) setOpen(false);
       }}
     >
-      <button ref={btn} type="button" className="ph-menu-btn" aria-expanded={open} aria-controls="ph-menu-body" aria-label="Menu" onClick={() => setOpen((o) => !o)}>
+      <button ref={btn} data-hud="menu-button" type="button" className="ph-menu-btn" aria-expanded={open} aria-controls="ph-menu-body" aria-label="Menu" onClick={() => setOpen((o) => !o)}>
         <span aria-hidden="true">⋯</span>
       </button>
       <div id="ph-menu-body" className="ph-menu-body">
@@ -523,7 +524,7 @@ function PhoneActions() {
   const toggleSpin = useWorld((s) => s.toggleSpin);
   if (!ready) return null;
   return (
-    <div className="ph-actions" role="group" aria-label="Actions">
+    <div data-hud="actions" className="ph-actions" role="group" aria-label="Actions">
       {follow && (
         <button type="button" onClick={() => useWorld.getState().dance()} aria-label={`${LABELS.ui.dance} (G)`}>
           <span aria-hidden="true">💃</span>
@@ -544,10 +545,11 @@ function PhoneActions() {
 
 function RightPills() {
   return (
-    <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
+    <div data-hud="right-pills" className="absolute right-4 top-4 z-20 flex items-center gap-2">
       <EagleViewButton />
       <Spin360Button />
       <ResetViewButton />
+      <SoundToggle town className="h-11 min-w-11 sm:h-10" />
       <TimeDial />
       <Link href={RECRUITER_HREF} className={pillClass()}>
         Recruiter mode
@@ -585,7 +587,7 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
       <Spin360Hint />
       <Toast />
       {/* Bottom dock: zone card above the robot chat; on touch screens it sits above the joystick. */}
-      <div className="ph-dock pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-4 pb-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+      <div data-hud="dock" className="ph-dock pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-4 pb-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <ZoneCard />
         <PotteryHudHost />
         <InfoPanel aboutPhoto={aboutPhoto} />

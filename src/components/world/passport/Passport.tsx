@@ -6,6 +6,7 @@ import { movementLocked, useWorld } from "@/store/world";
 import { goToSection } from "../minimap/goTo";
 import { zoneById, type ZoneId } from "../zones";
 import { PLACE_ICON, PLACE_IDS, PLACE_INK, allCollected, countStamps, type PlaceId } from "./logic";
+import { play } from "@/lib/sound";
 import { startDwellWatcher, usePassport } from "./store";
 import s from "./passport.module.css";
 
@@ -73,9 +74,18 @@ function Passport() {
   useEffect(() => {
     if (!last) return;
     setToast({ id: last.id as PlaceId, n: last.n });
+    play("stamp");
+    play("coin", { rate: 1.1 });
+    if (allCollected(usePassport.getState().stamps)) play("fanfare");
     const t = window.setTimeout(() => setToast(null), 2600);
     return () => window.clearTimeout(t);
   }, [last]);
+
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open !== wasOpen.current) play(open ? "paper.open" : "paper.close");
+    wasOpen.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -164,7 +174,10 @@ function Passport() {
                   </div>
                   <p className={s.cap}>PASSPORT</p>
                   <p className={s.sub}>Visit all {PLACE_IDS.length} places &amp; get stamped</p>
-                  <button type="button" className={s.openBtn} onClick={() => setFlipped(true)}>
+                  <button type="button" className={s.openBtn} onClick={() => {
+                      setFlipped(true);
+                      play("paper.turn");
+                    }}>
                     Open ▸
                   </button>
                 </div>
@@ -184,7 +197,7 @@ export function PassportButton() {
   const ready = useWorld((w) => w.loaded && !!w.character && !w.pickerOpen && !w.cinema);
   if (!ready) return null;
   return (
-    <button type="button" className={`${s.deskBtn} pointer-events-auto`} onClick={() => setOpen(true)} aria-label={`Passport: ${n} of ${PLACE_IDS.length} places stamped`}>
+    <button type="button" data-hud="passport-btn" className={`${s.deskBtn} pointer-events-auto`} onClick={() => setOpen(true)} aria-label={`Passport: ${n} of ${PLACE_IDS.length} places stamped`}>
       <span aria-hidden="true">📖</span> {n} / {PLACE_IDS.length}
     </button>
   );

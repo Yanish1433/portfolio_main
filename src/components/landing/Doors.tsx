@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, PointerEvent } from "react";
+import { play } from "@/lib/sound";
 import { todAt } from "@/lib/time/clock";
 import { RECRUITER_HREF, WORLD_HREF } from "./routes";
 import s from "./landing.module.css";
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hoverBlip = (e: PointerEvent) => e.pointerType === "mouse" && play("ui.hover");
+const turned = () => {
+  play("paper.turn");
+  play("ui.chime");
+};
 const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 /** Door 1: the town. Hover/focus zooms the picture gently; click zooms the card, then goes. */
@@ -39,7 +45,9 @@ export function ExploreDoor() {
 
   const enter = () => router.prefetch(WORLD_HREF);
   const go = (e: MouseEvent) => {
-    if (!plain(e) || reduced()) return;
+    if (!plain(e)) return;
+    turned();
+    if (reduced()) return;
     e.preventDefault();
     card.current?.setAttribute("data-go", "true");
     window.setTimeout(() => router.push(WORLD_HREF), 420);
@@ -51,7 +59,11 @@ export function ExploreDoor() {
       href={WORLD_HREF}
       prefetch={false}
       className={`${s.door} ${s.doorWorld}`}
-      onPointerEnter={enter}
+      data-sound="off"
+      onPointerEnter={(e) => {
+        enter();
+        hoverBlip(e);
+      }}
       onFocus={() => router.prefetch(WORLD_HREF)}
       onTouchStart={() => router.prefetch(WORLD_HREF)}
       onClick={go}
@@ -72,6 +84,7 @@ export function ReadDoor() {
   const card = useRef<HTMLAnchorElement>(null);
   const go = (e: MouseEvent) => {
     if (!plain(e)) return;
+    turned();
     e.preventDefault();
     const leaveNow = () => {
       try {
@@ -86,7 +99,10 @@ export function ReadDoor() {
     window.setTimeout(leaveNow, 600);
   };
   return (
-    <Link ref={card} href={RECRUITER_HREF} className={`${s.door} ${s.doorBook}`} onPointerEnter={() => router.prefetch(RECRUITER_HREF)} onClick={go}>
+    <Link ref={card} href={RECRUITER_HREF} className={`${s.door} ${s.doorBook}`} data-sound="off" onPointerEnter={(e) => {
+      router.prefetch(RECRUITER_HREF);
+      hoverBlip(e);
+    }} onClick={go}>
       <span className={s.book} aria-hidden="true">
         <span className={s.inside}>
           <i />

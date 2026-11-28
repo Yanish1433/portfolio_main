@@ -165,7 +165,7 @@
   .page[data-col="1"], .page[data-col="2"] { border-radius: 6px; padding: 18px 20px 58px 22px; box-shadow: inset 12px 0 16px -10px rgba(60, 30, 10, 0.4); }
   .spine { display: none; }
   .ribbons { position: fixed; left: 0; right: 0; top: auto; bottom: 0; flex-direction: row; gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--wood) url(/textures/ui/lokta-wood.png) repeat; box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.4); z-index: 30; }
-  .tab { flex: 1 1 0; min-width: 0; padding: 10px 2px; font-size: 13px; text-align: center; border-radius: 6px; margin: 0 2px; }
+  .tab { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 10px 2px; font-size: 14px; text-align: center; border-radius: 6px; margin: 0 2px; }
   .tab:hover, .tab[aria-current="page"] { transform: translateY(-4px); }
 }
 
@@ -212,3 +212,11 @@
 .doodle path, .doodle line, .doodle rect { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .doodle .f1 { fill: #3d5f8a; stroke: none; } .doodle .f2 { fill: #f3ead2; stroke: currentColor; stroke-width: 0.8; } .doodle .f3 { fill: #a63a2a; stroke: none; } .doodle .f4 { fill: #3a6b4a; stroke: none; } .doodle .f5 { fill: #c9a227; stroke: none; }
 @media (max-width: 640px) { .bookmark { right: 22px; } .doodle { right: 52px; } }
+
+/* step32: 44 px tap targets for the link chips and tabs on phones and tablets */
+@media (max-width: 1100px) {
+  .wow .chips a { display: inline-flex; align-items: center; min-height: 44px; }
+  .tab { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+  .wow .chips a { padding: 0; min-width: 44px; justify-content: center; }
+  li > .ink { display: inline-flex; align-items: center; min-height: 44px; }
+}

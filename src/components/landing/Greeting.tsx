@@ -3,11 +3,13 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { inkWrite } from "@/components/book";
+import { useSoundBed } from "@/lib/sound/useSound";
 import s from "./landing.module.css";
 
 /** The greeting: the book kit's pen writes each line. Real text from the start; a tap or key shows it all; none under reduced motion. */
 export function Greeting({ children }: { children: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
+  useSoundBed("bed.wind", 0.04);
   useLayoutEffect(() => {
     const el = host.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -22,8 +24,10 @@ export function Greeting({ children }: { children: ReactNode }) {
     };
   }, []);
   return (
-    <div ref={host} className={s.greeting}>
-      {children}
-    </div>
+    <>
+      <div ref={host} className={s.greeting}>
+        {children}
+      </div>
+    </>
   );
 }

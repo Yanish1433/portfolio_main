@@ -1,6 +1,6 @@
 "use client";
 
-import { AVATAR_HEIGHT, AVATAR_SCALE, type CharacterId } from "./characters";
+import { AVATAR_HEIGHT, AVATAR_SCALE, gaitCycleRate, type CharacterId } from "./characters";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
@@ -55,6 +55,8 @@ import {
 import { IMPACT_TIMES, danceClock } from "./dance/danceFx";
 import { isTypingTarget, movementLocked, useWorld, type Vec2 } from "@/store/world";
 import { themeState } from "./nepal/themeState";
+import { weather } from "./weather/weatherState";
+import { arrive as soundArrive, footstep, stepEvents, tick as soundTick, zoneEnter } from "@/lib/sound/ambience";
 
 /** Soft contact-shadow blob texture (radial falloff). */
 function blobTexture() {
@@ -155,6 +157,9 @@ export default function Player({ characters, reducedMotion }: { characters: Char
     /** Over-the-shoulder view: the project ring being stood on, and how far the camera has eased into it (0..1). */
     shoulder: { key: null as string | null, /** last ring, kept while easing out */ last: null as string | null, k: 0 },
     lastStore: 0,
+    /** step29c sound: gait phase (0..1, left contact at 0), and the last ambience tick (ms). */
+    stepU: 0,
+    soundAt: 0,
     manual: false,
     /** Set by place(): the next frame's jump isn't walking. */
     teleported: false,
@@ -619,6 +624,7 @@ export default function Player({ characters, reducedMotion }: { characters: Char
           if (marker.current) marker.current.visible = false;
           world.setTarget(null);
           world.arrive();
+          soundArrive();
         }
       }
     } else {
@@ -654,6 +660,21 @@ export default function Player({ characters, reducedMotion }: { characters: Char
     const blockedRatio = st.curSpeed > 0.05 ? Math.min(1, moved / (st.curSpeed * dt + 1e-6)) : 1;
     avatarMotion.speed = st.curSpeed * blockedRatio;
 
+    // Footsteps (step29c): the same gait phase as the Avatar (distance / stride, left foot at 0, right at 0.5), one step per contact.
+    if (avatarMotion.speed < 0.3) st.stepU = 0;
+    else {
+      const run = THREE.MathUtils.smoothstep(avatarMotion.speed, WALK_SPEED + 0.3, RUN_SPEED - 0.5);
+      const prevU = st.stepU;
+      st.stepU = (prevU + moved * gaitCycleRate(1, AVATAR_SCALE, run)) % 1;
+      for (let n = stepEvents(prevU, st.stepU); n > 0; n--) footstep(st.x, st.z, run, weather.wet);
+    }
+    // Listener + ambience (~10 Hz): camera yaw, three.js convention (camera south of the target = 0 = looking toward -Z).
+    const wall = performance.now();
+    if (wall - st.soundAt > 100) {
+      st.soundAt = wall;
+      soundTick(st.x, st.z, Math.atan2(camRig.pos.x - camRig.look.x, camRig.pos.z - camRig.look.z), wall);
+    }
+
     // Turn to face the direction of travel.
     st.heading += wrapAngle(targetHeading - st.heading) * (1 - Math.exp(-dt * 14));
 
@@ -683,6 +704,7 @@ export default function Player({ characters, reducedMotion }: { characters: Char
     if (zoneId !== st.zone) {
       st.zone = zoneId;
       store.setActiveZone(zoneId);
+      if (zoneId) zoneEnter(zoneId);
     }
     const now = state.clock.elapsedTime;
     if (now - st.lastStore > 0.1) {

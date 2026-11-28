@@ -98,9 +98,13 @@ def build_full():
     C.ensure_armature_modifier(lak, arm)
     C.limit_weights(lak, 4)
     C.log("TRIS total", C.count_tris([lak]), "materials", [m.name for m in lak.data.materials])
+    LC.add_hair_bones(arm, LC.HAIR_STATS["chains"])      # after the join: the hair groups already carry these names
+    C.log("HAIR", {k: v for k, v in LC.HAIR_STATS.items() if k != "chains"})
 
-    make_clips(arm)
-    C.save_blend(C.p("blender", "characters", "lakhey.blend"))
+    try:
+        make_clips(arm)
+    finally:                                   # keep the built character even if a clip contract assert fails
+        C.save_blend(C.p("blender", "characters", "lakhey.blend"))
     C.export_glb(C.p("blender", "export", "lakhey_raw.glb"), objects=[arm, lak])
 
 

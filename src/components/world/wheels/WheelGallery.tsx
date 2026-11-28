@@ -26,6 +26,8 @@ import { kalamBold, loadKalamBold, makeBrassAtlas, makeBrassGeo, pickAtlasRows }
 import { plainGroup } from "./wheelLayout";
 import { atRow, newWave, snapYaw, stepWave, waveSpin } from "./spin";
 import { avatarMotion } from "../input";
+import { play } from "@/lib/sound";
+import { revCrossed, wheelsLeave, wheelWhirr } from "@/lib/sound/specifics";
 
 /** Spin when the avatar is within this distance of a wheel (m). */
 export const NEAR_R = 2;
@@ -87,6 +89,7 @@ export default function WheelGallery({ reducedMotion }: { reducedMotion: boolean
   const anim = useRef(WHEELS.map(() => ({ yaw: 0, vel: 0, dirty: true })));
   const key = useRef("");
   const near = useRef<boolean[]>(WHEELS.map(() => false));
+  const whirrAcc = useRef(0);
 
   const place = (i: number) => {
     const m = drumRef.current;
@@ -134,6 +137,7 @@ export default function WheelGallery({ reducedMotion }: { reducedMotion: boolean
       brass.mat.dispose();
       brass.atlas.colour.dispose();
       brass.atlas.bump.dispose();
+      wheelsLeave();
     },
     [pickMat, drumGeo, brass],
   );
@@ -166,6 +170,7 @@ export default function WheelGallery({ reducedMotion }: { reducedMotion: boolean
       last.current = now;
       const can = (canRef.current = !!w.character && !w.pickerOpen && !w.cinema && dist < 9);
       const nearest = can ? nearestWheel(WHEELS, playerPos.x, playerPos.z, NEAR_R) : -1;
+      if (nearest >= 0 && nearest !== w.wheelNear) play("wheel.ring", { pos: { x: WHEELS[nearest].x, z: WHEELS[nearest].z }, ref: 2, max: 12 });
       w.setWheelNear(nearest >= 0 ? nearest : null);
       WHEELS.forEach((wh, i) => {
         near.current[i] = can && Math.hypot(wh.x - playerPos.x, wh.z - playerPos.z) <= NEAR_R;
@@ -198,8 +203,11 @@ export default function WheelGallery({ reducedMotion }: { reducedMotion: boolean
     brass.mat.envMapIntensity = 1.25 - 0.6 * themeState.t;
 
     let changed = false;
-    WHEELS.forEach((_, i) => {
+    let bestD = 99;
+    let bestV = 0;
+    WHEELS.forEach((wh, i) => {
       const a = anim.current[i];
+      const y0 = a.yaw;
       const chosen = i === w.wheelSelected;
       const pointed = i === w.wheelHover;
       // the visitor's choice always wins; a nudge for the wheel they walk past is dropped while the wave runs
@@ -227,6 +235,15 @@ export default function WheelGallery({ reducedMotion }: { reducedMotion: boolean
           a.dirty = true;
         }
       }
+      if (a.yaw !== y0) {
+        // sound: one "ting" per revolution, and the whirr follows the nearest spinning wheel
+        const d = Math.hypot(wh.x - playerPos.x, wh.z - playerPos.z);
+        if (revCrossed(y0, a.yaw)) play("wheel.ting", { pos: { x: wh.x, z: wh.z }, ref: 2, max: 14 });
+        if (d < bestD && d < 14) {
+          bestD = d;
+          bestV = Math.abs(a.yaw - y0) / Math.max(dt, 1e-3);
+        }
+      }
       if (a.dirty) {
         place(i);
         changed = true;
@@ -234,6 +251,11 @@ export default function WheelGallery({ reducedMotion }: { reducedMotion: boolean
       }
     });
     if (changed) m.instanceMatrix.needsUpdate = true;
+    whirrAcc.current += dt;
+    if (whirrAcc.current >= 0.1) {
+      whirrAcc.current = 0;
+      wheelWhirr(bestD < 14 ? bestV * Math.max(0.15, 1 - bestD / 14) : 0);
+    }
   });
 
   if (!WHEELS.length) return null;

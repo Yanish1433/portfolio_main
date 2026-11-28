@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { playerPos } from "../input";
+import { noteTakeOff, setPigeonSource } from "@/lib/sound/ambience";
 import { seeded } from "./geom";
 import { buildPigeonMaterial, buildPigeonGeometry, pigeonSpots, type Spot } from "./pigeonData";
 import { register, themeState, themeTargets } from "./themeState";
@@ -116,6 +117,27 @@ export default function Pigeons({ count, reducedMotion = false }: { count: numbe
     if (body.current?.instanceColor) body.current.instanceColor.needsUpdate = true;
   }, [birds, tints]);
   useEffect(() => (group.current ? register(themeTargets.dayOnly, group.current) : undefined), []);
+  // step29c sound: the ambience layer asks (every 10-20 s) for the nearest perched bird within 8 m, so there is no timer per bird
+  useEffect(() => {
+    const out = { x: 0, z: 0 };
+    setPigeonSource((x, z, r) => {
+      if (themeState.t > 0.5) return null;
+      let best = r;
+      let found = false;
+      for (const b of birds) {
+        if (b.mode !== 0) continue;
+        const d = Math.hypot(b.pos.x - x, b.pos.z - z);
+        if (d < best) {
+          best = d;
+          out.x = b.pos.x;
+          out.z = b.pos.z;
+          found = true;
+        }
+      }
+      return found ? out : null;
+    });
+    return () => setPigeonSource(null);
+  }, [birds]);
 
   useFrame((state, dtRaw) => {
     const mesh = body.current;
@@ -127,6 +149,7 @@ export default function Pigeons({ count, reducedMotion = false }: { count: numbe
     const takeOff = (b: Bird, target: number, scared: boolean) => {
       const to = spots[target];
       b.from.copy(b.pos);
+      noteTakeOff(b.pos.x, b.pos.z);
       b.to.set(to.x + (to.roam ? (Math.random() - 0.5) * to.roam : 0), to.y, to.z + (to.roam ? (Math.random() - 0.5) * to.roam : 0));
       const dist = Math.hypot(b.to.x - b.from.x, b.to.z - b.from.z);
       b.spot = target;

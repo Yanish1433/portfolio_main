@@ -12,7 +12,9 @@ import { applyLookdev, releaseLookdev } from "./lookdev";
 import { useWorld } from "@/store/world";
 import { createDanceAura, createDanceFlag, prewarmDance, type DanceAura, type DanceFlag } from "./dance/danceFx";
 import { FLAG_HIDE_BEFORE_END, FLAG_SHOW_FROM, HAND_BONE_RE } from "./dance/danceMath";
+import { danceSound } from "@/lib/sound/dance";
 import { themeState } from "./nepal/themeState";
+import { createHairSway, type HairSway } from "./avatar/hairSway";
 
 const DRACO_PATH = "/draco/";
 const TARGET_HEIGHT = AVATAR_HEIGHT;
@@ -343,6 +345,8 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
     /** Eased 0..1 weight of the relaxed overlay (0 while dancing). */
     relax: 0,
     dancing: false,
+    /** Runtime spring on top of the baked mane chains (null on models without hair bones). */
+    hair: null as HairSway | null,
     // Spawning (a pick) dances once; restoring on load counts too.
     danceSeq: -1,
     spawnSeq: useWorld.getState().spawnSeq,
@@ -372,20 +376,31 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
       if (e.action === dance) backToIdle();
     };
     mixer.addEventListener("finished", onFinished);
-    st.current.stopDance = backToIdle;
+    // (Re)start the phase-driven gait actions here, not only in useMemo: the cleanup below stops them, and a StrictMode
+    // / hot-reload re-run must not leave them stopped (nor touch uncached actions: "setting _cacheIndex" errors).
+    for (const a of [anim.walk, anim.run]) {
+      if (!a) continue;
+      a.timeScale = 0;
+      a.setEffectiveWeight(0);
+      a.play();
+    }
+    const cancelDance = () => {
+      danceSound.cancel(); // stop the baja at once (movement, G again, Esc); a natural end fades by itself
+      backToIdle();
+    };
+    st.current.stopDance = cancelDance;
     // Esc stops the dance, unless it is closing a panel / the video / the picker this same keypress.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || !st.current.dancing) return;
       const w = useWorld.getState();
       if (w.info || w.cinema || w.pickerOpen || w.panelOpen) return;
-      backToIdle();
+      cancelDance();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       mixer.removeEventListener("finished", onFinished);
-      mixer.stopAllAction();
-      mixer.uncacheRoot(scene);
+      mixer.stopAllAction(); // no uncacheRoot: the mixer is built in useMemo and may be re-used by a re-run of this effect
     };
   }, [anim, scene]);
 
@@ -410,6 +425,7 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
         if (idleRelax > 0) s.relaxRig = buildRig(scene, root.current, rest, deg(idleArmDown));
       }
       s.up = hipsUp(scene);
+      s.hair = createHairSway(scene);
       scene.traverse((o) => {
         if ((o as THREE.Bone).isBone) s.bind.push({ o, q: o.quaternion.clone(), p: o.position.clone() });
       });
@@ -430,6 +446,7 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
       dance.reset();
       dance.setEffectiveWeight(0);
       dance.play();
+      danceSound.start();
     }
     // Any movement cancels the dance.
     if (s.dancing && avatarMotion.speed > 0.4) s.stopDance?.();
@@ -463,6 +480,7 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
       else s.cycle = (s.cycle + dt * gaitCycleRate(avatarMotion.speed, scale, run)) % 1;
       walk.time = s.cycle * anim.walkDur;
       runAction.time = s.cycle * anim.runDur;
+      avatarMotion.cycle = s.cycle;
       walk.setEffectiveWeight(rest * w * (1 - run));
       runAction.setEffectiveWeight(rest * w * run);
     }
@@ -550,6 +568,7 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
       const hips = r.hips?.bone;
       if (hips && s.up) hips.position.addScaledVector(s.up, bounce);
     }
+    s.hair?.update(dt, avatarMotion.heading, avatarMotion.speed, 1 - s.dw); // after the mixer + overlays
     // Flag + aura: only in the follow camera (not eagle / cinema), and only while dancing.
     const f = fx.current;
     const night = themeState.t;

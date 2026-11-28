@@ -6,7 +6,8 @@ import { useEffect, useMemo } from "react";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { DHARA, TEA_STALL } from "../zones";
+import { BELL, DHARA, TEA_STALL } from "../zones";
+import { registerSpot } from "@/lib/sound";
 import { lathe, sag, seeded } from "./geom";
 import { getMaterials } from "./materials";
 import { getTextures } from "./textures";
@@ -79,6 +80,22 @@ export default function Props({ lite, reducedMotion }: { lite: boolean; reducedM
   const mats = getMaterials();
 
   const bells = useMemo(() => town.anchors.bells.map((p) => ({ p })), [town]);
+
+  // step29c sound: the eave bells are grouped into ~4 m clusters (one spot each, "bell:N"), plus the standing bell ("bell:main")
+  useEffect(() => {
+    const cells = new Map<string, { x: number; z: number; n: number }>();
+    for (const { p } of bells) {
+      const k = `${Math.round(p.x / 4)},${Math.round(p.z / 4)}`;
+      const c = cells.get(k) ?? { x: 0, z: 0, n: 0 };
+      c.x += p.x;
+      c.z += p.z;
+      c.n++;
+      cells.set(k, c);
+    }
+    const offs = [...cells.values()].map((c, i) => registerSpot(`bell:${i}`, { x: c.x / c.n, z: c.z / c.n }, 6));
+    offs.push(registerSpot("bell:main", { x: BELL.x, z: BELL.z }, 6));
+    return () => offs.forEach((f) => f());
+  }, [bells]);
 
   // ---- diyos (bowl + flame + halo); fewer on mobile
   const diyos = useMemo(() => {

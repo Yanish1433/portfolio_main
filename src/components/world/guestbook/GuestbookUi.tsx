@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cooldownLeft, MESSAGE_MAX, minutes, NAME_MAX, postNote, readLast, validate, writeLast } from "@/lib/guestbook";
 import { WaxSeal, btnClass, cardClass, fieldClass, floatClass, pillClass, useInk } from "@/components/book";
+import { play } from "@/lib/sound";
 import { guestbookEnabled, loadNotes, useGuestbook } from "./store";
 
 const pill = pillClass("h-11 sm:h-10");
@@ -24,6 +25,7 @@ function Form() {
 
   useEffect(() => {
     first.current?.focus();
+    play("paper.flip");
   }, []);
 
   const submit = async (e: React.FormEvent) => {
@@ -35,11 +37,13 @@ function Form() {
     const v = validate(name, message);
     if (!v.ok) return setError(v.error);
     if (trap) return setDone(true); // a bot: pretend it worked, send nothing
+    play("quill");
     setBusy(true);
     const r = await postNote(v.name, v.message);
     setBusy(false);
     if (!r.ok) return setError(r.error);
     writeLast(Date.now());
+    play("coin");
     setDone(true);
     void loadNotes(true);
   };

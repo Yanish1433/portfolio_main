@@ -67,6 +67,28 @@ export function dprCap(coarse: boolean, devicePixelRatio: number, desktopCap = 1
   return coarse ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, desktopCap);
 }
 
+/**
+ * step32: the pixel-ratio range for the canvas. Phones never go below 1.0 (Lakhey stays crisp; the monitor cuts the
+ * scene instead), and never above 1.5. Desktop keeps 1..min(dpr, 1.5).
+ */
+export function dprRange(coarse: boolean, devicePixelRatio: number): { min: number; max: number } {
+  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const max = Math.max(1, dprCap(coarse, dpr));
+  return { min: 1, max };
+}
+
+/** Anisotropy for character textures: min(max, 4) on phones, min(max, 8) elsewhere. */
+export const charAnisotropy = (coarse: boolean, max: number) => Math.min(coarse ? 4 : 8, max);
+
+export type LayoutTier = "phone" | "tablet" | "desktop";
+export const TABLET_MIN_W = 600;
+export const DESKTOP_MIN_W = 1100;
+/** Layout by width: < 600 phone, 600..1100 tablet, then desktop. A short touch landscape (<= 500 high) is a phone. */
+export function layoutTier(vw: number, vh: number, coarse = false): LayoutTier {
+  if (vw < TABLET_MIN_W || (coarse && vh <= 500)) return "phone";
+  return vw < DESKTOP_MIN_W ? "tablet" : "desktop";
+}
+
 // ---- fixed-UI rects (declared layout, in CSS px) ---------------------------------------------------
 
 export interface Rect {
@@ -114,4 +136,11 @@ export function phoneRects(vw: number, vh: number): Rect[] {
   const chip: Rect = { id: "guide-chip", x: m, y: vh - 76 - TAP_MIN, w: Math.min(300, vw - m - dockR), h: TAP_MIN };
   const hint: Rect = { id: "joystick-hint", x: 16, y: vh - 150 - 112, w: 100, h: 112 };
   return [menu, map, cluster, chat, chip, hint];
+}
+
+/** The `/` and `/recruiter` top-right row: ⏸ + time pill + 🔊 in one flex container (gap 8, 12 px inset). */
+export function topStripRect(vw: number, m = 12): Rect {
+  const items = [TAP_MIN, 92, TAP_MIN]; // pause, time pill (min), sound
+  const w = items.reduce((a, b) => a + b, 0) + (items.length - 1) * 8;
+  return { id: "top-strip", x: Math.max(0, vw - m - w), y: m, w: Math.min(w, vw - 2 * m), h: TAP_MIN };
 }

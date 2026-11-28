@@ -12,11 +12,14 @@ import { skyUniforms } from "../nepal/Sky";
 import { themeState } from "../nepal/themeState";
 import { approach, parseForce, targetWeather, type Kind } from "./weather";
 import { weather } from "./weatherState";
+import { useWarmTarget } from "./warmTargets";
+import { setRain } from "@/lib/sound/ambience";
 
 const RATE = 0.25; // factor change per second when ramping (4 s full swing)
 
 function WeatherDriver({ reducedMotion, lite }: { reducedMotion: boolean; lite: boolean }) {
   const cfg = useRef({ forced: null as Kind | null, debug: false, init: false });
+  const soundRain = useRef(-1);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     cfg.current.forced = parseForce(q.get("weather"));
@@ -42,6 +45,10 @@ function WeatherDriver({ reducedMotion, lite }: { reducedMotion: boolean; lite: 
       weather.rain = approach(weather.rain, tg.rain, dt, RATE);
       weather.mist = approach(weather.mist, tg.mist, dt, RATE);
       weather.wet = approach(weather.wet, tg.wet, dt, RATE);
+    }
+    if (Math.abs(weather.rain - soundRain.current) > 0.02 || (weather.rain === 0 && soundRain.current !== 0)) {
+      soundRain.current = weather.rain;
+      setRain(weather.rain);
     }
     wetUniform.value = weather.wet;
     skyUniforms.uGrey.value = weather.rain;
@@ -94,6 +101,7 @@ const _fwd = new THREE.Vector3();
 
 function Rain() {
   const mesh = useRef<THREE.LineSegments>(null);
+  useWarmTarget(mesh);
   const { geo, mat } = useMemo(() => {
     const g = new THREE.BufferGeometry();
     const pos = new Float32Array(DROPS * 6);
@@ -188,6 +196,7 @@ void main() {
 
 function Splashes() {
   const mesh = useRef<THREE.Mesh>(null);
+  useWarmTarget(mesh);
   const { geo, mat } = useMemo(() => {
     const base = new THREE.PlaneGeometry(1, 1);
     const g = new THREE.InstancedBufferGeometry();
@@ -309,6 +318,7 @@ void main() {
 
 function Puddles() {
   const mesh = useRef<THREE.Mesh>(null);
+  useWarmTarget(mesh);
   const { geo, mat } = useMemo(() => {
     const g = new THREE.BufferGeometry();
     const pos: number[] = [];
@@ -439,6 +449,7 @@ void main() {
 
 function Mist() {
   const mesh = useRef<THREE.InstancedMesh>(null);
+  useWarmTarget(mesh);
   const { geo, mat } = useMemo(() => {
     const g = new THREE.PlaneGeometry(1, 1);
     const m = new THREE.ShaderMaterial({

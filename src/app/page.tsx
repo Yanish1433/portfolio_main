@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { OG_IMAGE } from "@/content/og";
 import { profile, type Project } from "@/content/profile";
-import { featuredProjects, leadProject } from "@/content/showcase";
+import { featuredProjects } from "@/content/showcase";
 import { ExploreDoor, ReadDoor } from "@/components/landing/Doors";
 import { Greeting } from "@/components/landing/Greeting";
 import { PagodaBg } from "@/components/landing/PagodaBg";
 import { RECRUITER_HREF } from "@/components/landing/routes";
 import s from "@/components/landing/landing.module.css";
 import TimePill from "@/lib/time/TimePill";
+import { SoundToggle } from "@/lib/sound/SoundToggle";
 import { TIME_SCRIPT } from "@/lib/time/timeScript";
 
-const lead = leadProject();
-const posterOf = (p: Project) => p.media?.poster ?? `/showcase/${p.id}/poster.webp`;
 const description = `${profile.name}: ${profile.title}. ${profile.tagline} Walk through my 3D Bhaktapur-style town, or take the quick view.`;
 
 export const metadata: Metadata = {
@@ -21,9 +21,9 @@ export const metadata: Metadata = {
     type: "website",
     title: `${profile.name} · ${profile.title}`,
     description,
-    images: lead ? [{ url: posterOf(lead), width: 1600, height: 760, alt: `${lead.name}, a project by ${profile.name}` }] : undefined,
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: `${profile.name} · ${profile.title}`, description },
+  twitter: { card: "summary_large_image", title: `${profile.name} · ${profile.title}`, description, images: [OG_IMAGE] },
 };
 
 /** The three proof photos: flagships first, then any other project that has a poster. Cards without one are left out. */
@@ -41,7 +41,10 @@ export default function Landing() {
       <script dangerouslySetInnerHTML={{ __html: TIME_SCRIPT }} />
       <link rel="preload" href="/fonts/Kalam-Regular-devanagari.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       <PagodaBg />
-      <TimePill className={s.timeCorner} />
+      <div className={s.topBar} data-hud="top-bar">
+        <SoundToggle className="h-11 min-w-11 sm:h-10" />
+        <TimePill />
+      </div>
       <i className={s.sparks} aria-hidden="true">
         <b /><b /><b /><b /><b /><b />
       </i>

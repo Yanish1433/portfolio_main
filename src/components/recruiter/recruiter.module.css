@@ -7,7 +7,9 @@
   font-family: Kalam, Mukta, "Nirmala UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
 }
 .page :focus-visible { outline: 3px solid #a67c00; outline-offset: 2px; border-radius: 4px; }
-.timeCorner { position: fixed; top: 12px; right: 16px; z-index: 40; }
+.topBar { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 40; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); }
+.topBar button { min-height: 44px; }
+@media (min-width: 1100px) { .topBar button { min-height: 40px; } }
 .formStatus { margin: 0; min-height: 1.5em; color: var(--accent); font-size: 0.9rem; }
 
 /* the pagoda behind the book: the poster is plain CSS (only the matching clip's poster downloads), a dim veil sits on top */

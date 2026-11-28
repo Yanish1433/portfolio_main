@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GestureTracker } from "./cameraRig";
 import { RUN_SPEED, WALK_SPEED } from "./input";
-import { JOY_DEAD, JOY_RADIUS, JOY_RUN_AT, dprCap, findOverlaps, joySpeed, joyVector, phoneRects, routeTouch } from "./touchControls";
+import { JOY_DEAD, JOY_RADIUS, JOY_RUN_AT, charAnisotropy, dprCap, dprRange, findOverlaps, layoutTier, topStripRect, joySpeed, joyVector, phoneRects, routeTouch } from "./touchControls";
 
 test("joystick: inside the dead zone is zero", () => {
   const o = joyVector(JOY_RADIUS * (JOY_DEAD - 0.02), 0);
@@ -86,4 +86,49 @@ test("layout: no fixed phone UI overlaps another at 390x844, 360x740 and landsca
       assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h, `${r.id} on screen at ${w}x${h}`);
     }
   }
+});
+
+const PHONES: [number, number][] = [[320, 568], [360, 740], [390, 844], [412, 915], [430, 932], [844, 390], [740, 360], [280, 653], [717, 512]];
+
+test("step32 matrix: every phone-sized viewport (<= 480 wide, or short touch landscape) has no overlaps and stays on screen", () => {
+  for (const [w, h] of PHONES) {
+    if (w > 480 && h > 500) continue; // unfolded 717x512 is the tablet layout
+    const rects = phoneRects(w, h);
+    assert.deepEqual(findOverlaps(rects), [], `${w}x${h}`);
+    for (const r of rects) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h, `${r.id} on screen at ${w}x${h}`);
+  }
+});
+
+test("step32: the landing / recruiter top strip fits every width down to the fold cover and stays tappable", () => {
+  for (const [w] of [...PHONES, [768, 1024], [1280, 720], [2560, 1440]] as [number, number][]) {
+    const r = topStripRect(w);
+    assert.ok(r.x >= 0 && r.x + r.w <= w && r.h >= 44, `strip at ${w}`);
+  }
+});
+
+test("step32 dprRange: phones never below 1.0, never above 1.5; desktop 1..1.5", () => {
+  for (const coarse of [true, false]) {
+    for (const d of [0.5, 1, 1.25, 2, 3, NaN, 0]) {
+      const r = dprRange(coarse, d);
+      assert.ok(r.min >= 1 && r.max <= 1.5 && r.max >= r.min, `${coarse} ${d}`);
+    }
+  }
+  assert.deepEqual(dprRange(true, 3), { min: 1, max: 1.5 });
+  assert.deepEqual(dprRange(true, 1), { min: 1, max: 1 });
+});
+
+test("step32 layoutTier: <600 phone, 600..1100 tablet, then desktop; short touch landscape is a phone", () => {
+  assert.equal(layoutTier(320, 568), "phone");
+  assert.equal(layoutTier(599, 900), "phone");
+  assert.equal(layoutTier(768, 1024), "tablet");
+  assert.equal(layoutTier(1099, 800), "tablet");
+  assert.equal(layoutTier(1180, 820), "desktop");
+  assert.equal(layoutTier(844, 390, true), "phone");
+  assert.equal(layoutTier(844, 390, false), "tablet");
+});
+
+test("step32 charAnisotropy: min(max, 4) on phones, min(max, 8) elsewhere", () => {
+  assert.equal(charAnisotropy(true, 16), 4);
+  assert.equal(charAnisotropy(true, 2), 2);
+  assert.equal(charAnisotropy(false, 16), 8);
 });

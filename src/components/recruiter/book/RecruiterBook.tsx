@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { PointerEvent as RPointerEvent, ReactNode } from "react";
 import { inkWrite } from "@/components/book";
+import { play } from "@/lib/sound";
 import { isTypingTarget } from "@/store/world";
 import { PageActive } from "./active";
 import { Cover } from "./Cover";
@@ -283,6 +284,18 @@ export function RecruiterBook({ pages, name, title }: { pages: PageDef[]; name: 
     }
   }, [metas]);
 
+  // sounds: the cover swinging open, and every page turn (click, key, swipe or ribbon jump) from one place
+  useEffect(() => {
+    if (opening) play("book.open");
+  }, [opening]);
+  useEffect(() => {
+    if (!turn) return;
+    play("paper.flip");
+    const extra = Math.min(turn.riffle, 3);
+    const ids = Array.from({ length: extra }, (_, i) => window.setTimeout(() => play("paper.flip"), 100 * (i + 1)));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [turn]);
+
   useEffect(() => {
     if (coverGone || opening) return;
     const id = window.setTimeout(() => setOpening(true), COVER_WAIT_MS);
@@ -512,7 +525,7 @@ export function RecruiterBook({ pages, name, title }: { pages: PageDef[]; name: 
           {coverGone && <i className={s.bookmark} aria-hidden="true" />}
         </div>
 
-        <nav className={s.ribbons} aria-label="Chapters">
+        <nav className={s.ribbons} aria-label="Chapters" data-sound="off">
           {RIBBONS.map((r, k) => (
             <a
               key={r.chapter}
@@ -523,6 +536,7 @@ export function RecruiterBook({ pages, name, title }: { pages: PageDef[]; name: 
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                 e.preventDefault();
+                play("ui.tick");
                 const t = hashToPage(`#${r.chapter}`, metas);
                 if (t === null) return;
                 if (!coverGone) {

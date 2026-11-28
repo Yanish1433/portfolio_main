@@ -3,12 +3,17 @@
 // material; ThemeDriver drives the per-frame values (env intensity, rim colour).
 import * as THREE from "three";
 import { getEnvironment } from "./nepal/materials";
+import { charAnisotropy } from "./touchControls";
 
 /** One shared uniforms object for every character material's rim term. */
 export const charRim = {
   uRimColor: { value: new THREE.Color("#ffcf8a") },
   uRimInt: { value: 0.35 },
+  /** step32: phones read the mask / hair on a small screen, so the rim is a bit stronger there (set in applyLookdev). */
+  boost: 1,
 };
+
+export const PHONE_RIM_BOOST = 1.5;
 
 /** Day -> night envMapIntensity per material name (all three characters). */
 const ENV: Record<string, [number, number]> = {
@@ -48,12 +53,32 @@ function addRim(mat: THREE.MeshStandardMaterial) {
   mat.customProgramCacheKey = () => "charRim";
 }
 
+const coarsePointer = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+
 function sharpen(mat: THREE.Material, anisotropy: number) {
   for (const v of Object.values(mat)) {
     // Only image textures: re-uploading a render-target texture (the PMREM envMap) throws.
-    if (v instanceof THREE.Texture && !v.isRenderTargetTexture && v.image && v.anisotropy !== anisotropy) {
-      v.anisotropy = anisotropy;
-      v.needsUpdate = true;
+    if (v instanceof THREE.Texture && !v.isRenderTargetTexture && v.image) {
+      let dirty = false;
+      if (v.anisotropy !== anisotropy) {
+        v.anisotropy = anisotropy;
+        dirty = true;
+      }
+      // mipmaps: shrink without shimmer
+      if (!v.generateMipmaps || v.minFilter !== THREE.LinearMipmapLinearFilter) {
+        v.generateMipmaps = true;
+        v.minFilter = THREE.LinearMipmapLinearFilter;
+        dirty = true;
+      }
+      if (dirty) v.needsUpdate = true;
+    }
+  }
+  // colour maps are sRGB; normal / roughness / metalness / ao stay linear
+  for (const k of ["map", "emissiveMap"] as const) {
+    const t = (mat as unknown as Record<string, THREE.Texture | null>)[k];
+    if (t && t.colorSpace !== THREE.SRGBColorSpace) {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
     }
   }
 }
@@ -94,7 +119,7 @@ function lookdevMaterial(src: THREE.Material, gl: THREE.WebGLRenderer): THREE.Ma
     mat.metalness = 1;
     mat.roughness = 0.25;
   }
-  sharpen(mat, Math.min(8, gl.capabilities.getMaxAnisotropy()));
+  sharpen(mat, charAnisotropy(coarsePointer(), gl.capabilities.getMaxAnisotropy()));
   mat.envMap = getEnvironment(gl);
   const [day, night] = ENV[std.name] ?? ENV_DEFAULT;
   mat.envMapIntensity = day;
@@ -108,6 +133,7 @@ function lookdevMaterial(src: THREE.Material, gl: THREE.WebGLRenderer): THREE.Ma
 
 /** Apply the look-dev to a (cloned) character scene. */
 export function applyLookdev(scene: THREE.Object3D, gl: THREE.WebGLRenderer) {
+  charRim.boost = coarsePointer() ? PHONE_RIM_BOOST : 1;
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;

@@ -70,3 +70,11 @@ test("hidden rule: loading, intro, cinema, eagle and its glides, phone book pane
   assert.equal(mapHidden({ ...base, bookOpen: true }), false); // desktop keeps it beside the book
   assert.equal(mapHidden({ ...base, bookOpen: true, phone: true }), true);
 });
+
+import { compassDegrees } from "./mapMath";
+test("compass: camera south = 0, east = 90, north = 180", () => {
+  assert.equal(Math.round(compassDegrees(0, 18, 0, 8.5)), 0);
+  assert.equal(Math.round(compassDegrees(10, 0, 0, 0)), 90);
+  assert.equal(Math.abs(Math.round(compassDegrees(0, -5, 0, 0))), 180);
+  assert.equal(Math.round(compassDegrees(-4, 0, 0, 0)), -90);
+});

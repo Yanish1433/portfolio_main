@@ -201,6 +201,14 @@ def shot_back(objs):
     body_shot(objs, "back", 180)
 
 
+def shot_hair_back(objs):
+    body_shot(objs, "hair_back", 180, dist=3.8, tgt_z=1.3, el=1.3)
+
+
+def shot_hair_side(objs):
+    body_shot(objs, "hair_side", 90, dist=3.8, tgt_z=1.3, el=1.3)
+
+
 def shot_dance(objs):
     body_shot(objs, "dance", 28, clip=("Dance", 0.0), warm=True, dist=5.0, el=0.75, tgt_z=0.85)
 

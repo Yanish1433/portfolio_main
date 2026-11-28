@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSoundBed, useSoundBellChain } from "@/lib/sound/useSound";
 import styles from "./recruiter.module.css";
 import { BOOK_VIDEO_EVENT } from "./book/active";
 
@@ -18,6 +19,8 @@ type NetInfo = { connection?: { saveData?: boolean } };
 export function PagodaHero() {
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  useSoundBed("bed.wind", 0.04);
+  useSoundBellChain("bell.far", 0.7);
 
   useEffect(() => {
     const box = root.current;
@@ -98,9 +101,11 @@ export function PagodaHero() {
   }, []);
 
   return (
-    <div ref={root} className={styles.pagodaBg} aria-hidden="true">
-      <video ref={video} className={styles.pagodaVideo} data-on="false" muted loop playsInline preload="none" tabIndex={-1} />
-      <div className={styles.pagodaShade} />
-    </div>
+    <>
+      <div ref={root} className={styles.pagodaBg} aria-hidden="true">
+        <video ref={video} className={styles.pagodaVideo} data-on="false" muted loop playsInline preload="none" tabIndex={-1} />
+        <div className={styles.pagodaShade} />
+      </div>
+    </>
   );
 }

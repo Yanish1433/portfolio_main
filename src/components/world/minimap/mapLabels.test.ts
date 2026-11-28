@@ -32,3 +32,39 @@ test("short labels drop the bracket and chips grow with the text", () => {
   assert.equal(shortLabel("About (Ghar)"), "About");
   assert.ok(chipSize("Education", 12).w > chipSize("Skills", 12).w);
 });
+
+import { labelVisible } from "./mapLabels";
+test("labelVisible: big always, mini only near / hover / focus", () => {
+  assert.equal(labelVisible({ big: true, near: false, hover: false }), true);
+  assert.equal(labelVisible({ big: false, near: false, hover: false }), false);
+  assert.equal(labelVisible({ big: false, near: true, hover: false }), true);
+  assert.equal(labelVisible({ big: false, near: false, hover: true }), true);
+  assert.equal(labelVisible({ big: false, near: false, hover: false, focus: true }), true);
+});
+
+import { COIN_R, distToBox, placeNames } from "./mapLabels";
+for (const size of [300, 360, 420]) {
+  test(`big map at ${size}px: one coin per zone, every name within 28px of ITS coin, no name overlaps a coin or another name`, () => {
+    const out = placeNames(anchors, size, 16, boundsFor(size, 0));
+    assert.equal(out.length, ZONE_TARGETS.length);
+    assert.equal(new Set(out.map((o) => o.id)).size, ZONE_TARGETS.length);
+    for (const o of out) {
+      const t = ZONE_TARGETS.find((z) => z.id === o.id)!;
+      const cx = (t.x / 200) * size;
+      const cy = (t.y / 200) * size;
+      assert.ok(distToBox(cx, cy, o) <= 28, `${o.id} is ${distToBox(cx, cy, o).toFixed(1)}px from its coin`);
+      for (const z of ZONE_TARGETS) {
+        const zx = (z.x / 200) * size;
+        const zy = (z.y / 200) * size;
+        assert.ok(distToBox(zx, zy, o) >= COIN_R - 1, `${o.id} covers coin ${z.id}`);
+      }
+    }
+  });
+}
+
+import { GLYPH } from "./glyphs";
+test("every zone has its own coin icon", () => {
+  const paths = ZONE_TARGETS.map((t) => GLYPH[t.id]);
+  assert.ok(paths.every(Boolean));
+  assert.equal(new Set(paths).size, ZONE_TARGETS.length);
+});

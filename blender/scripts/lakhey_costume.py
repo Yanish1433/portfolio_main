@@ -397,19 +397,33 @@ def make_sandals(arm, skin):
 
 
 # ------------------------------------------------------------------ hair
+HAIR_BANDS = ((0.0, 0.333), (0.334, 0.666), (0.667, 1.0))   # V bands: 0 top red, 1 under-layer, 2 black streaks
+
+
+def band_v(i, pad=0.006):
+    """V range of strand band i (pad keeps mip filtering from leaking into the neighbour band)."""
+    v0, v1 = HAIR_BANDS[i]
+    return v0 + pad, v1 - pad
+
+
 def hair_textures(size=512):
-    """Tileable strand textures: base colour, tangent normal, ORM (AO darker at the roots)."""
+    """Tileable strand textures: base colour, tangent normal, ORM (AO darker at the roots). Three V bands
+    (each a full root -> tip gradient): top-layer red, darker red under-layer, black-red streaks."""
     u = np.arange(size) / size
     h = np.zeros(size)
     for k in range(40):
         f = RNG.integers(8, 90)
         h += RNG.uniform(0.2, 1.0) / f ** 0.5 * np.sin(2 * np.pi * f * u + RNG.uniform(0, 6.28))
     h = (h - h.min()) / np.ptp(h)
-    v = (np.arange(size) / size)[:, None]
+    vall = (np.arange(size) + 0.5) / size
+    bi = np.minimum((vall * 3).astype(int), 2)
+    v = ((vall * 3) % 1.0)[:, None]                                          # 0 root .. 1 tip, per band
     H = np.tile(h[None, :], (size, 1))
-    base = HAIR_RED[None, None, :] * (0.55 + 0.75 * H[..., None])
+    tint = np.array([HAIR_RED, HAIR_RED * 0.40, np.array([0.030, 0.010, 0.010]) + 0.05 * HAIR_RED])[bi][:, None, :]
+    base = tint * (0.55 + 0.75 * H[..., None])
     base *= (0.55 + 0.45 * C.smoothstep(0.0, 0.25, v))[..., None]            # darker roots
-    base = np.clip(base + 0.05 * C.smoothstep(0.7, 1.0, v)[..., None] * srgb(255, 140, 90), 0, 1)
+    glow = (bi == 0)[:, None, None] * 0.05 * C.smoothstep(0.7, 1.0, v)[..., None] * srgb(255, 140, 90)
+    base = np.clip(base + glow, 0, 1)
     dh = np.gradient(H, axis=1) * size / 30.0
     nrm = np.stack([0.5 - 0.5 * np.clip(dh, -1, 1), np.full_like(H, 0.5), np.ones_like(H)], -1)
     ao = (0.55 + 0.45 * C.smoothstep(0.0, 0.3, v)) * (0.75 + 0.25 * H)
@@ -456,7 +470,7 @@ class Collider:
 
 
 def clump(root, out_dir, length, r0, steps=8, sides=5, wiggle=0.012, gravity=0.55, collider=None, up=False,
-          shell=None):
+          shell=None, clear=0.016, taper=0.88):
     """Tapered, slightly flattened hair clump falling from root. Returns a (rows, sides, 3) grid.
     shell=(centre, radii): keep the path outside this ellipsoid (the hair cap)."""
     pts = [np.array(root)]
@@ -477,7 +491,7 @@ def clump(root, out_dir, length, r0, steps=8, sides=5, wiggle=0.012, gravity=0.5
             if k < 1.0:
                 q = sc + (q - sc) / k
         if collider is not None:
-            q = collider.push_out(q, 0.016 + 0.006 * (i / steps))
+            q = collider.push_out(q, clear + 0.006 * (i / steps))
         dn = (q - pts[-1]) / max(np.linalg.norm(q - pts[-1]), 1e-9)
         d = 0.5 * d + 0.5 * dn
         d /= np.linalg.norm(d)
@@ -492,13 +506,19 @@ def clump(root, out_dir, length, r0, steps=8, sides=5, wiggle=0.012, gravity=0.5
         x = np.cross(t, [0, 0, 1.0]) if abs(t[2]) < 0.95 else np.cross(t, [1.0, 0, 0])
         x /= np.linalg.norm(x)
         y = np.cross(t, x)
-        r = r0 * (1 - 0.88 * f ** 1.2)
+        r = r0 * (1 - taper * f ** 1.3)
         rows.append(p + (np.cos(a)[:, None] * x * r * 1.25 + np.sin(a)[:, None] * y * r * 0.70))
     return np.stack(rows, 0)
 
 
+HAIR_CHAINS = ("L", "C", "R")
+HAIR_Z = (1.56, 1.38, 1.20, 1.02)          # head/tail heights of the 3 bones of each mane chain (m, model space)
+HAIR_STATS = {}
+
+
 def make_hair(collider):
-    """Hair cap behind/over the mask + ~38 chunky clumps + topknot tuft above the third eye."""
+    """Layered back mane: cap + under-layer (dark) + middle + top layers (red, a few black streaks) + shoulder frame
+    + topknot tuft. Reaches mid-back .. waist. Front/face stays clear. Weights: Head + 3 chains (L/C/R) x 3 bones."""
     c = np.array([0.0, LM.CY + 0.022, LM.Z0 - 0.005])
     R = np.array([0.150, 0.150, 0.185])
 
@@ -507,34 +527,40 @@ def make_hair(collider):
         d = np.array([cp * math.sin(theta), -cp * math.cos(theta), math.sin(phi)])
         return c + d * (R + extra), d
 
-    # cap: covers the back and the top behind the mask edge
     th = np.radians(np.linspace(80, 280, 22))
     ph = np.radians(np.linspace(-55, 88, 12))
     G = np.array([[cap_pt(t, p)[0] for t in th] for p in ph])
-    cap = grid_obj("HairCap", G, uv_rect=(0.0, 3.0, 0.0, 0.25))
+    v0, v1 = band_v(1)
+    cap = grid_obj("HairCap", G, uv_rect=(0.0, 3.0, v0, v0 + 0.25 * (v1 - v0)))
     pieces = [cap]
+    # (theta deg, phi deg, length, r0, band, clearance, shell scale)
     roots = []
-    # frame ring just behind the mask edge (falls in front of the shoulders), back rows, crown
-    for side in (1, -1):
-        for p in np.radians(np.linspace(-30, 66, 10)):
-            roots.append((side * math.radians(97), p, 0.44 + 0.14 * RNG.random(), 0.036))
-    for t in np.radians(np.linspace(116, 244, 8)):
-        for p in np.radians([-22, 14, 48]):
-            roots.append((t + RNG.normal(0, 0.05), p, 0.46 + 0.14 * RNG.random(), 0.036))
-    for t in np.radians(np.linspace(-70, 70, 5)):
-        roots.append((math.pi + t, math.radians(74), 0.44 + 0.10 * RNG.random(), 0.034))
-    shell = (c, R * 1.03)
-    for k, (t, p, L, r0) in enumerate(roots):
-        root, d = cap_pt(t, p, -0.006)
+    for side in (1, -1):                                  # shoulder frame just behind the mask edge
+        for p in np.linspace(-30, 66, 7):
+            roots.append((side * 97, p, 0.50 + 0.14 * RNG.random(), 0.036, 0, 0.020, 1.03))
+    for t in np.linspace(108, 252, 12):                   # under-layer: long, dark, hugs the back
+        for p in (-26, 10):
+            roots.append((t + RNG.normal(0, 2.5), p, 0.58 + 0.12 * RNG.random(), 0.046, 1, 0.012, 1.03))
+    for t in np.linspace(104, 256, 14):                   # middle layer
+        for p in (-14, 28):
+            roots.append((t + RNG.normal(0, 2.5), p, 0.50 + 0.12 * RNG.random(), 0.042, 0, 0.026, 1.05))
+    for t in np.linspace(100, 260, 12):                   # top layer (about 1 in 6 is a black streak)
+        for p in (0, 34, 60):
+            band = 2 if RNG.random() < 0.17 else 0
+            roots.append((t + RNG.normal(0, 3), p, 0.40 + 0.14 * RNG.random(), 0.038, band, 0.040, 1.07))
+    for t in np.linspace(-70, 70, 5):
+        roots.append((180 + t, 74, 0.44 + 0.10 * RNG.random(), 0.034, 0, 0.040, 1.07))
+    for k, (t, p, L, r0, band, clear, sh) in enumerate(roots):
+        root, d = cap_pt(math.radians(t), math.radians(p), -0.006)
         down = np.array([0, 0, -1.0])
-        tang = down - d * np.dot(down, d)                # slide down the scalp first, then fall
+        tang = down - d * np.dot(down, d)
         tang /= max(np.linalg.norm(tang), 1e-6)
         out = tang + d * 0.45
-        Gc = clump(root, out, L, r0 * RNG.uniform(0.85, 1.15), collider=collider, gravity=1.1, wiggle=0.022,
-                   shell=shell)
+        Gc = clump(root, out, L, r0 * RNG.uniform(0.9, 1.15), steps=10, sides=4, collider=collider, gravity=1.1,
+                   wiggle=0.022, shell=(c, R * sh), clear=clear, taper=0.82)
         u0 = RNG.uniform(0, 3)
-        pieces.append(grid_obj(f"Clump{k}", Gc, closed_u=True, uv_rect=(u0, u0 + 0.6, 0.0, 1.0)))
-    # topknot: a red tuft rising above the third eye, curling back
+        b0, b1 = band_v(band)
+        pieces.append(grid_obj(f"Clump{k}", Gc, closed_u=True, uv_rect=(u0, u0 + 0.6, b0, b1)))
     tp, tn = LM.surface_frame(0.0, 0.168)
     tp, tn = np.array(tp), np.array(tn)
     for k in range(7):
@@ -544,12 +570,86 @@ def make_hair(collider):
         Gc = clump(root, out, 0.085 + 0.03 * RNG.random(), 0.016, steps=5, sides=5, gravity=0.0, up=False,
                    wiggle=0.006)
         u0 = RNG.uniform(0, 3)
-        pieces.append(grid_obj(f"Tuft{k}", Gc, closed_u=True, uv_rect=(u0, u0 + 0.5, 0.0, 1.0)))
+        b0, b1 = band_v(0)
+        pieces.append(grid_obj(f"Tuft{k}", Gc, closed_u=True, uv_rect=(u0, u0 + 0.5, b0, b1)))
     hair = C.join_objects(pieces, "Hair")
-    co = C.get_co(hair.data)
-    below = C.smoothstep(1.52, 1.25, co[:, 2])
-    set_weights(hair, {"Head": 1.0 - 0.75 * below, "Neck": 0.35 * below, "Spine2": 0.40 * below})
+    HAIR_STATS["clumps"] = len(roots)
+    HAIR_STATS["chains"] = hair_chain_positions(hair)
+    hair_weights(hair)
+    HAIR_STATS["tris"] = C.count_tris([hair])
     return hair
+
+
+def hair_weights(hair):
+    """Head above the neck line, blending into the 3 hair chains (lateral: x; along the chain: z), a little
+    Spine2 where the mane lies on the shoulders. At most 4 influences per vertex (what glTF keeps)."""
+    co = C.get_co(hair.data)
+    x, z = co[:, 0], co[:, 2]
+    n = len(co)
+    wl = C.smoothstep(0.02, 0.10, x)
+    wr = C.smoothstep(0.02, 0.10, -x)
+    lat = {"L": wl, "R": wr, "C": np.clip(1 - wl - wr, 0, 1)}
+    cen = [(HAIR_Z[i] + HAIR_Z[i + 1]) / 2 for i in range(3)]
+    sp = cen[0] - cen[1]
+    along = [np.clip(1 - np.abs(z - c) / sp, 0, 1) for c in cen]
+    along[0] = np.where(z > cen[0], 1.0, along[0])
+    along[2] = np.where(z < cen[2], 1.0, along[2])
+    head = 1.0 - C.smoothstep(1.62, 1.48, z)
+    shoulder = 0.18 * C.smoothstep(1.50, 1.34, z) * (1 - C.smoothstep(1.10, 0.95, z))
+    W = {"Head": head}
+    for ch in HAIR_CHAINS:
+        for k in range(3):
+            W[f"Hair{ch}{k + 1}"] = (1 - head) * lat[ch] * along[k]
+    W["Spine2"] = shoulder * (1 - head)
+    names = list(W)
+    M = np.stack([W[k] for k in names], 1)
+    HAIR_STATS["max_influences_raw"] = int((M > 0.002).sum(1).max())
+    order = np.argsort(-M, 1)
+    keep = np.zeros_like(M)
+    rows = np.arange(n)[:, None]
+    keep[rows, order[:, :4]] = M[rows, order[:, :4]]
+    keep /= np.maximum(keep.sum(1, keepdims=True), 1e-9)
+    HAIR_STATS["max_influences"] = int((keep > 0.002).sum(1).max())
+    set_weights(hair, {k: keep[:, i] for i, k in enumerate(names)})
+
+
+def hair_chain_positions(hair):
+    """Bone joint positions of the 3 chains (4 joints each, metres) from the mane's own vertices."""
+    co = C.get_co(hair.data)
+    out = {}
+    for ch, sx in (("L", 1.0), ("C", 0.0), ("R", -1.0)):
+        pts = []
+        for zk in HAIR_Z:
+            m = (np.abs(co[:, 2] - zk) < 0.035) & (co[:, 1] > 0.02)
+            if sx == 0.0:
+                m &= np.abs(co[:, 0]) < 0.045
+            else:
+                m &= (co[:, 0] * sx > 0.045) & (co[:, 0] * sx < 0.16)
+            q = co[m]
+            y = float(q[:, 1].mean()) if len(q) else 0.17
+            pts.append((sx * 0.085, y, zk))
+        out[ch] = pts
+    return out
+
+
+def add_hair_bones(arm, pos):
+    """3 chains x 3 bones: HairX1 child of Head; X2 / X3 connected below. Deform bones."""
+    C.select_only(arm)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    inv = arm.matrix_world.inverted()
+    head = eb[P + "Head"]
+    for ch in HAIR_CHAINS:
+        prev = head
+        for k in range(3):
+            b = eb.new(P + f"Hair{ch}{k + 1}")
+            b.head = inv @ Vector(pos[ch][k])
+            b.tail = inv @ Vector(pos[ch][k + 1])
+            b.parent = prev
+            b.use_connect = k > 0
+            b.use_deform = True
+            prev = b
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 # ------------------------------------------------------------------ cloth bake (wrinkles -> normals) + AO

@@ -17,6 +17,7 @@ import { projectInfo, visitByVisitor } from "../halls/visit";
 import { applyDrag, BANDS, clamp, newClay, nudgeBand, nudgeHeight, stepBand } from "./clayProfile";
 import { WHEEL, shelfSlot } from "./layout";
 import { setGlaze } from "./clayMaterial";
+import { potteryFire, potteryFrame, potteryLeave, potteryPlace, potteryResult, potteryStamp } from "@/lib/sound/specifics";
 import { coolAmounts, glazeFor } from "./glaze";
 import { allCollected, pickSkill, uniqueSkills } from "./skillPick";
 import { addPot, SHELF_MAX, storeSave, type PotterySave } from "./save";
@@ -138,6 +139,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       g.master = masterNow && !allCollected(ALL_SKILLS, before.collected);
       const result: PotResult = { skill, project, total: ALL_SKILLS.length, collected: next.collected.filter((c) => ALL_SKILLS.some((a) => a.toLowerCase() === c.toLowerCase())).length, master: masterNow };
       usePottery.getState().set({ phase: "result", result });
+      potteryResult(masterNow && g.master);
     };
 
     const stamp = () => {
@@ -146,6 +148,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       g.logoReady.stampDecal(rig.decalCanvas, g.skill ?? "Pottery", g.target);
       rig.decal.needsUpdate = true;
       g.stamped = true;
+      potteryStamp();
       // the stamped side turns to the camera (the decal is at u = 0.5 = local -z)
       const dx = camera.position.x - WHEEL.x;
       const dz = camera.position.z - WHEEL.z;
@@ -165,6 +168,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       g.kbd = false;
       g.dragging = false;
       usePottery.getState().set({ phase: "firing", band: null, result: null });
+      potteryFire();
       if (reducedMotion) {
         // instant: no kiln, no spin
         g.heat = 0;
@@ -192,6 +196,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       g.phase = "placing";
       g.t = 0;
       usePottery.getState().set({ phase: "placing" });
+      potteryPlace(PLACE_SECS);
       if (reducedMotion) g.t = PLACE_SECS + SETTLE_SECS; // no flight: shelved at once
     };
 
@@ -314,6 +319,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       rig.onDown = null;
       potteryCtl.fire = potteryCtl.place = potteryCtl.exit = potteryCtl.openProject = null;
       api.commit(); // a pot that was fired but not shelved is never lost
+      potteryLeave();
       rig.clay.visible = false;
       rig.points.visible = false;
       rig.particles.clear();
@@ -341,6 +347,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
     g.spin = (g.spin + g.omega * dt) % TWO_PI;
     u.uSpin.value = g.spin;
 
+    potteryFrame(g.omega, OMEGA, g.phase === "shape" ? Math.hypot(g.pdx, g.pdy) : 0, dt);
     // drag: at most one reshape per frame
     let moved = false;
     if (g.phase === "shape" && (g.pdx !== 0 || g.pdy !== 0)) {
