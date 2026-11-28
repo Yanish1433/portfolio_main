@@ -44,9 +44,10 @@ export function tap(s: State, human: Side, selected: number | null, p: number): 
   return { selected: null };
 }
 
-// ---- undo (Easy only) ---------------------------------------------------------------------------------------------------
+// ---- undo (max 3 per game, any level) ---------------------------------------------------------------------------------------------------
 
-export const canUndo = (level: Level, history: readonly State[], busy: boolean) => level === "easy" && history.length > 0 && !busy;
+export const UNDO_LIMIT = 3;
+export const canUndo = (undosLeft: number, history: readonly State[], busy: boolean) => undosLeft > 0 && history.length > 0 && !busy;
 
 // ---- saved game (sessionStorage, versioned; corrupt data starts fresh) -----------------------------------------------------
 

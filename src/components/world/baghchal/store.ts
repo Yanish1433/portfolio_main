@@ -3,7 +3,7 @@
 // The game itself (a State from rules.ts) lives here so it survives closing the panel, and is mirrored to sessionStorage.
 import { create } from "zustand";
 import type { Level } from "./ai";
-import { SAVE_KEY, parseSaved, serializeSaved } from "./controller";
+import { SAVE_KEY, UNDO_LIMIT, canUndo, parseSaved, serializeSaved } from "./controller";
 import { applyMove, newGame, other, type Move, type Outcome, type Side, type State } from "./rules";
 import type { BonusId } from "../passport/bonus";
 
@@ -17,6 +17,8 @@ type BaghUi = {
   level: Level;
   game: State;
   history: State[];
+  /** Undos left this game (captain: 3 per game). */
+  undosLeft: number;
   selected: number | null;
   lastMove: Move | null;
   event: MoveEvent | null;
@@ -40,6 +42,7 @@ export const useBagh = create<BaghUi>((set) => ({
   level: "easy",
   game: newGame(),
   history: [],
+  undosLeft: UNDO_LIMIT,
   selected: null,
   lastMove: null,
   event: null,
@@ -92,7 +95,7 @@ export const bagh = {
     else put({ phase: "setup", result: null });
   },
   start(side: Side, level: Level) {
-    put({ phase: "playing", side, level, game: newGame(), history: [], selected: null, lastMove: null, event: null, hint: null, result: null, note: null, busy: false, thinking: false, resetSeq: st().resetSeq + 1 });
+    put({ phase: "playing", side, level, game: newGame(), history: [], undosLeft: UNDO_LIMIT, selected: null, lastMove: null, event: null, hint: null, result: null, note: null, busy: false, thinking: false, resetSeq: st().resetSeq + 1 });
     save();
   },
   /** Back to the setup card (new game) from a result or a game. */
@@ -122,9 +125,9 @@ export const bagh = {
   },
   undo() {
     const s = st();
-    if (s.level !== "easy" || !s.history.length || s.busy) return;
+    if (!canUndo(s.undosLeft, s.history, s.busy)) return;
     const prev = s.history[s.history.length - 1];
-    put({ game: prev, history: s.history.slice(0, -1), selected: null, lastMove: null, hint: null, result: null, resetSeq: s.resetSeq + 1, thinking: false });
+    put({ game: prev, history: s.history.slice(0, -1), undosLeft: s.undosLeft - 1, selected: null, lastMove: null, hint: null, result: null, resetSeq: s.resetSeq + 1, thinking: false });
     save();
   },
   toggleRules() {

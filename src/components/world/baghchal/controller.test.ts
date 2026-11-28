@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canUndo, marksFor, parseSaved, serializeSaved, tap } from "./controller";
+import { UNDO_LIMIT, canUndo, marksFor, parseSaved, serializeSaved, tap } from "./controller";
 import { applyMove, fromString, newGame, pt } from "./rules";
 
 test("goat human: any empty point places a goat; a taken point does nothing; the tigers' turn does nothing", () => {
@@ -47,11 +47,12 @@ test("a boxed-in piece is selected but marked stuck", () => {
 
 test("undo is Easy only and needs a history and an idle board", () => {
   const h = [newGame()];
-  assert.equal(canUndo("easy", h, false), true);
-  assert.equal(canUndo("medium", h, false), false);
-  assert.equal(canUndo("hard", h, false), false);
-  assert.equal(canUndo("easy", [], false), false);
-  assert.equal(canUndo("easy", h, true), false);
+  assert.equal(UNDO_LIMIT, 3);
+  assert.equal(canUndo(3, h, false), true);
+  assert.equal(canUndo(1, h, false), true);
+  assert.equal(canUndo(0, h, false), false);
+  assert.equal(canUndo(3, [], false), false);
+  assert.equal(canUndo(3, h, true), false);
 });
 
 test("saved game: round trip, and corrupt or inconsistent data starts fresh", () => {

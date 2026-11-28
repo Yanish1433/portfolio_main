@@ -85,21 +85,19 @@ function Stats({ compact }: { compact: boolean }) {
 }
 
 function Actions({ vertical }: { vertical: boolean }) {
-  const level = useBagh((s) => s.level);
+  const undosLeft = useBagh((s) => s.undosLeft);
   const history = useBagh((s) => s.history);
   const busy = useBagh((s) => s.busy);
   const result = useBagh((s) => s.result);
   const turn = useBagh((s) => s.game.turn);
   const side = useBagh((s) => s.side);
-  const undoOk = canUndo(level, history, busy);
+  const undoOk = canUndo(undosLeft, history, busy);
   const myTurn = turn === side && !busy && !result;
   return (
     <div className={vertical ? "grid grid-cols-2 gap-2" : "flex items-center gap-1.5"} data-hud="bagh-actions">
-      {level === "easy" && (
-        <Btn id="bagh-undo" onClick={() => bagh.undo()} disabled={!undoOk} label="Undo my last move">
-          ↶ Undo
-        </Btn>
-      )}
+      <Btn id="bagh-undo" onClick={() => bagh.undo()} disabled={!undoOk} label={`Undo my last move (${undosLeft} left)`}>
+        ↶ Undo {undosLeft}
+      </Btn>
       <Btn id="bagh-hint" onClick={() => baghCtl.hint?.()} disabled={!myTurn} label="Show a hint">
         💡 Hint
       </Btn>
