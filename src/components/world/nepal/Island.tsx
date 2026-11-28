@@ -181,8 +181,10 @@ function patchRock(m: THREE.MeshStandardMaterial, lite: boolean) {
 /** Bob + orbit of a floating rock, injected into any instanced material (rock and leaves share it, so they cannot drift apart). */
 function applyFloatMotion(sh: { uniforms: Record<string, unknown>; vertexShader: string }) {
   sh.uniforms.uTime = timeUniform;
+  // the leaf base patch (sway) already declares uTime: declaring it twice fails to compile ("uTime: redefinition")
+  const decl = /uniform float uTime\b/.test(sh.vertexShader) ? "" : "\nuniform float uTime;";
   sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", "#include <common>\nuniform float uTime;")
+    .replace("#include <common>", `#include <common>${decl}`)
     .replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
