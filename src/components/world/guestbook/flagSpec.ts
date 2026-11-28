@@ -2,20 +2,21 @@
 
 export const GUESTBOOK = {
   /** Two posts in the north-east of the square, a 7 m span running east-west (the flags face the default camera). Free ground (see flagSpec.test.ts). */
-  postA: { x: 7, z: -5 },
-  postB: { x: 14, z: -5 },
-  postH: 4.7,
+  postA: { x: 6, z: -5 },
+  postB: { x: 15, z: -5 },
+  /** Captain: lower + bigger so visitors notice the notes (was 4.7 m posts, 0.4 x 0.46 flags). */
+  postH: 3.9,
   /** Two strings between the posts: height at the posts and how far they sag in the middle. */
   strings: [
-    { y: 4.3, sag: 0.55 },
-    { y: 3.4, sag: 0.5 },
+    { y: 3.55, sag: 0.4 },
+    { y: 2.75, sag: 0.35 },
   ],
   perString: 15,
   maxFlags: 30,
   /** A few empty flags show even when there are no approved notes (or the guestbook is offline). */
   minFlags: 5,
-  flagW: 0.4,
-  flagH: 0.46,
+  flagW: 0.57,
+  flagH: 0.66,
   /** Turn of the flags about the vertical axis (0 = in the plane of the string, facing +z toward the camera). */
   yaw: 0,
   /** Atlas: 1024x512, 8 x 4 cells of 128 px (one per flag). */

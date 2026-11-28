@@ -20,10 +20,10 @@ const CELL = G.atlas.w / G.atlas.cols; // 128
 function fit(g: CanvasRenderingContext2D, text: string, maxW: number, px: number, min: number) {
   let size = px;
   for (; size > min; size -= 2) {
-    g.font = `600 ${size}px "${FONT_FAMILY}", sans-serif`;
+    g.font = `700 ${size}px "${FONT_FAMILY}", sans-serif`;
     if (g.measureText(text).width <= maxW) return text;
   }
-  g.font = `600 ${min}px "${FONT_FAMILY}", sans-serif`;
+  g.font = `700 ${min}px "${FONT_FAMILY}", sans-serif`;
   const chars = Array.from(text);
   while (chars.length > 1 && g.measureText(chars.join("") + "…").width > maxW) chars.pop();
   return chars.join("") + "…";
@@ -47,7 +47,7 @@ function paint(c: HTMLCanvasElement, notes: Note[]) {
     g.fillStyle = FLAG_INK[k];
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(fit(g, note.name, CELL - 18, 30, 15), x + CELL / 2, y + CELL / 2 + 6);
+    g.fillText(fit(g, note.name, CELL - 14, 38, 16), x + CELL / 2, y + CELL / 2 + 6);
   }
 }
 
@@ -91,7 +91,7 @@ export default function Guestbook({ reducedMotion }: { reducedMotion: boolean })
   const uTime = useRef({ value: 0 });
   const mesh = useRef<THREE.InstancedMesh>(null);
 
-  const { flagGeo, flagMat, postGeo, postMat, tex } = useMemo(() => {
+  const { flagGeo, flagMat, postGeo, postMat, tex, signMat } = useMemo(() => {
     const c = document.createElement("canvas");
     c.width = G.atlas.w;
     c.height = G.atlas.h;
@@ -117,7 +117,27 @@ export default function Guestbook({ reducedMotion }: { reducedMotion: boolean })
         );
     };
     const postMat = new THREE.MeshLambertMaterial({ color: "#7a4a2b" });
-    return { flagGeo: buildFlagGeo(), flagMat, postGeo: buildPosts(), postMat, tex };
+    // a small wooden sign on post A so visitors know the flags are notes they can read
+    const sc = document.createElement("canvas");
+    sc.width = 512;
+    sc.height = 128;
+    const sg = sc.getContext("2d")!;
+    sg.fillStyle = "#6b3f22";
+    sg.fillRect(0, 0, 512, 128);
+    sg.strokeStyle = "#e8c27a";
+    sg.lineWidth = 6;
+    sg.strokeRect(6, 6, 500, 116);
+    sg.fillStyle = "#fbecc8";
+    sg.textAlign = "center";
+    sg.textBaseline = "middle";
+    sg.font = `700 44px "${FONT_FAMILY}", sans-serif`;
+    sg.fillText("Visitor notes", 256, 46);
+    sg.font = `600 30px "${FONT_FAMILY}", sans-serif`;
+    sg.fillText("tap a flag to read", 256, 92);
+    const signTex = new THREE.CanvasTexture(sc);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    const signMat = new THREE.MeshLambertMaterial({ map: signTex, emissive: "#ffffff", emissiveMap: signTex, emissiveIntensity: 0.35 });
+    return { flagGeo: buildFlagGeo(), flagMat, postGeo: buildPosts(), postMat, tex, signMat };
   }, []);
 
   // fetch once after the first idle moment (not a loader: the progress bar is unaffected)
@@ -176,8 +196,10 @@ export default function Guestbook({ reducedMotion }: { reducedMotion: boolean })
       postGeo.dispose();
       postMat.dispose();
       tex.dispose();
+      signMat.map?.dispose();
+      signMat.dispose();
     },
-    [flagGeo, flagMat, postGeo, postMat, tex],
+    [flagGeo, flagMat, postGeo, postMat, tex, signMat],
   );
 
   useFrame(({ clock }) => {
@@ -212,6 +234,9 @@ export default function Guestbook({ reducedMotion }: { reducedMotion: boolean })
         }}
       />
       <mesh geometry={postGeo} material={postMat} frustumCulled={false} />
+      <mesh position={[G.postA.x, 1.75, G.postA.z + 0.1]} material={signMat}>
+        <planeGeometry args={[1.0, 0.25]} />
+      </mesh>
       {/* generous invisible click boxes on both posts: leave a note (only when the guestbook is configured) */}
       {[G.postA, G.postB].map((p) => (
         <mesh

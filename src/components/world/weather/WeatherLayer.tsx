@@ -439,8 +439,8 @@ void main() {
   // two drifting noise layers make it uneven and patchy
   vec2 t = vec2(uTime * 0.035, uTime * 0.01);
   float f = n(vec2(vUv.x * 3.0, vUv.y * 1.6) * 1.0 + t + vSeed) * 0.6 + n(vec2(vUv.x * 7.0, vUv.y * 3.5) - t * 1.7 + vSeed * 2.0) * 0.4;
-  float patch = smoothstep(0.25, 0.8, f);
-  float a = side * low * patch * uMist * vNear * vFar * 0.75;
+  float patchy = smoothstep(0.25, 0.8, f);
+  float a = side * low * patchy * uMist * vNear * vFar * 0.75;
   if (a < 0.005) discard;
   vec3 c = uFog * mix(1.1, 1.45, uT);
   gl_FragColor = vec4(c, a);
