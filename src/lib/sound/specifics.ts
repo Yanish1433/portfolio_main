@@ -13,6 +13,7 @@ export const humLevel = (omega: number, omegaMax: number) => (omega < 0.02 ? 0 :
 /** Clay squish loudness from the drag speed in px/s. */
 export const squishLevel = (pxPerS: number) => clamp01(pxPerS / 900) * 0.8;
 
+let tickRev = 0; // wooden-wheel ticks: one per revolution
 let hum: ((f?: number) => void) | null = null;
 let squish: ((f?: number) => void) | null = null;
 let acc = 0;
@@ -21,6 +22,11 @@ let dragMax = 0;
 /** Call every frame while the pottery game runs; sets the two live beds at <= 10 Hz. `drag` = pointer movement this frame (px). */
 export function potteryFrame(omega: number, omegaMax: number, drag: number, dt: number) {
   acc += dt;
+  tickRev += (omega * dt) / (Math.PI * 2);
+  if (tickRev >= 1) {
+    tickRev = 0;
+    if (omega > 0.3) play("pot.tick", { vol: 0.5 + 0.5 * humRate(omega, omegaMax) });
+  }
   dragMax = Math.max(dragMax, dt > 0 ? drag / dt : 0);
   if (acc < 0.1) return;
   acc = 0;
@@ -69,12 +75,22 @@ export const revOf = (yaw: number) => Math.floor(-yaw / (Math.PI * 2)) + 0;
 export const revCrossed = (prev: number, now: number) => Math.abs(revOf(now) - revOf(prev));
 
 let whirr: ((f?: number) => void) | null = null;
+let creakRev = 0;
+let creakAt = 0;
 /** `speed` = nearest wheel's |yaw change| in rad/s (0 = still). Set at <= 10 Hz by the caller. */
 export function wheelWhirr(speed: number) {
   const k = clamp01(speed / 12);
   if (k < 0.01) {
+    creakAt = performance.now();
     if (whirr) setLoopLevel("wheel.whirr", 0, 0);
     return;
+  }
+  const t = performance.now();
+  creakRev += (speed * Math.min(0.25, (t - creakAt) / 1000)) / (Math.PI * 2); // revolutions since the last call
+  creakAt = t;
+  if (creakRev >= 1) {
+    creakRev = 0;
+    play("wheel.creak", { vol: 0.5 + 0.5 * k });
   }
   whirr ??= loop("wheel.whirr", { fadeIn: 0.2 });
   setLoopLevel("wheel.whirr", 0.1 + 0.5 * k, k);

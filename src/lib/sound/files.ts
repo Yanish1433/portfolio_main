@@ -44,3 +44,10 @@ export function preload(ctx: BaseAudioContext, urls: string[]) {
   };
   idle(next);
 }
+
+/** A random variant that is never the same as the previous one (when there is a choice). `rnd` is injectable for tests. */
+export function pickVariant(files: string[], prev?: string, rnd: () => number = Math.random): string | null {
+  if (!files.length) return null;
+  const pool = files.length > 1 ? files.filter((f) => f !== prev) : files;
+  return pool[Math.floor(rnd() * pool.length)];
+}

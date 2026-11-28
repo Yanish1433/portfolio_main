@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AHEAD, BEAT, DANCE_IDS, DURATION, STEP, createDanceScheduler, danceHits, type Hit } from "./dance";
 import { humRate, humLevel, revCrossed, revOf } from "./specifics";
-import { humHz, BUILDERS, LOOPS } from "./synth";
+import { BUILDERS, LOOPS } from "./synth";
 import { REGISTRY, SOUNDS } from "./registry";
 import { IMPACT_TIMES } from "@/components/world/dance/impactTimes";
 
@@ -137,19 +137,13 @@ test("revCrossed: one ting per full turn, in either wave or spin direction of tr
 });
 
 // ---- 3. pottery omega -> hum pitch
-test("humRate / humHz: wheel speed maps to pitch 0..1, silent when still, reduced motion hums lower", () => {
+test("humRate: wheel speed maps to 0..1, silent when still, reduced motion is lower", () => {
   const OMEGA = 5.5;
   assert.equal(humRate(0, OMEGA), 0);
   assert.equal(humRate(OMEGA, OMEGA), 1);
   assert.equal(humRate(99, OMEGA), 1);
   assert.equal(humRate(-1, OMEGA), 0);
-  let prev = -1;
-  for (let w = 0; w <= OMEGA; w += 0.25) {
-    const hz = humHz(humRate(w, OMEGA));
-    assert.ok(hz >= prev);
-    prev = hz;
-  }
-  assert.ok(humHz(humRate(1.2, OMEGA)) < humHz(humRate(OMEGA, OMEGA)));
+  assert.ok(humRate(1.2, OMEGA) < humRate(OMEGA, OMEGA));
   assert.equal(humLevel(0, OMEGA), 0);
   assert.equal(humLevel(0.001, OMEGA), 0);
   assert.ok(humLevel(OMEGA, OMEGA) > humLevel(1, OMEGA) && humLevel(OMEGA, OMEGA) <= 0.5 / 0.5);

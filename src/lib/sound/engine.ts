@@ -1,7 +1,7 @@
 // The lazy engine chunk: one AudioContext (created by gate.ts inside the gesture), buses, voices, cooldowns, ducking.
 // Graph: voice gain -> [stereo pan] -> fx|ambience bus -> master (mode gain) -> compressor -> destination.
 import { rearm, counts } from "./gate";
-import { bufferFor, preload } from "./files";
+import { bufferFor, pickVariant, preload } from "./files";
 import { MODE_GAIN, modeStore } from "./mode";
 import { LOOP_CAP, REGISTRY, VOICE_CAP, type SoundDef } from "./registry";
 import { cooldownOk, distanceGain, panFor, voiceSlot } from "./spatial";
@@ -120,11 +120,15 @@ export function play(id: string, o: PlayOpts = {}): boolean {
   let dur = 0.3;
   const file = pickFile(def);
   const buf = file ? bufferFor(file) : null;
+  const src = `${id}#${buf ? "file" : "synth"}`;
+  counts[src] = (counts[src] ?? 0) + 1; // ?debug: which ids played from a recording vs the synth
   if (buf) {
     const s = c.createBufferSource();
     s.buffer = buf;
-    s.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
-    s.connect(ch.head);
+    s.playbackRate.value = rate * (def.fileRate ?? 1) * (0.95 + Math.random() * 0.1); // +-5% pitch
+    const vol = c.createGain();
+    vol.gain.value = (def.fileGain ?? 1) * (0.9 + Math.random() * 0.2); // +-10% volume
+    s.connect(vol).connect(ch.head);
     s.start(t);
     dur = buf.duration / s.playbackRate.value;
   } else {
@@ -155,12 +159,8 @@ export function play(id: string, o: PlayOpts = {}): boolean {
 }
 
 function pickFile(def: SoundDef): string | null {
-  const ok = (def.files ?? []).filter((f) => bufferFor(f));
-  if (!ok.length) return null;
-  const prev = lastFile.get(def.id);
-  const pool = ok.length > 1 ? ok.filter((f) => f !== prev) : ok;
-  const f = pool[Math.floor(Math.random() * pool.length)];
-  lastFile.set(def.id, f);
+  const f = pickVariant((def.files ?? []).filter((u) => bufferFor(u)), lastFile.get(def.id));
+  if (f) lastFile.set(def.id, f);
   return f;
 }
 
@@ -251,7 +251,11 @@ export function attach(c: AudioContext, confirm: boolean) {
   const ambTrim = c.createGain();
   ambTrim.gain.value = 0.5;
   amb.connect(ambTrim).connect(master);
-  fx.connect(master);
+  const fxLp = c.createBiquadFilter(); // takes the edge off anything sharp
+  fxLp.type = "lowpass";
+  fxLp.frequency.value = 9000;
+  fxLp.Q.value = 0.5;
+  fx.connect(fxLp).connect(master);
   master.connect(comp).connect(c.destination);
   ({ white, pink } = makeNoise(c));
 

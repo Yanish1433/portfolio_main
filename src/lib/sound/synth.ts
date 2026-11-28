@@ -326,16 +326,6 @@ const MOTIFS: Record<string, Builder> = {
     tone(r, "sine", 780 * r.rate, r.t + 0.06, 0.07, env(r, r.out, r.t + 0.06, 0.8, 0.003, 0.08));
     return 0.2;
   },
-  "wheel.hum": (r) => {
-    const t = r.t;
-    const g = r.ctx.createGain();
-    g.gain.setValueAtTime(MIN, t);
-    g.gain.exponentialRampToValueAtTime(0.9, t + 0.8);
-    g.gain.exponentialRampToValueAtTime(MIN, t + 1.8);
-    g.connect(filt(r, "lowpass", 500, 0.8, r.out));
-    tone(r, "sawtooth", 70 * r.rate, t, 1.8, g, 110 * r.rate);
-    return 2;
-  },
   flutter: (r) => {
     for (let i = 0; i < 7; i++) burst(r, r.t + i * 0.045 + Math.random() * 0.02, 1800 * jit(0.2), 0.7, 0.8 - i * 0.07, 0.035);
     return 0.5;
@@ -604,11 +594,22 @@ const BAJA: Record<string, Builder> = {
     sweep(r, r.t, 700, 200, 1.3, 0.35);
     return 1.4;
   },
+  // a gentle wood fire: a low soft whoosh under small random crackles (no roar, no tone)
   "pot.roar": (r) => {
-    const g = env(r, filt(r, "lowpass", 700, 0.8, r.out), r.t, 1, 0.35, 1.75);
-    noise(r, r.pink, r.t, 2.2, g);
-    tone(r, "sawtooth", 55 * r.rate, r.t, 2.1, env(r, filt(r, "lowpass", 160, 0.7, r.out), r.t, 0.5, 0.4, 1.7));
-    return 2.3;
+    noise(r, r.pink, r.t, 2, env(r, filt(r, "lowpass", 380, 0.6, r.out), r.t, 0.6, 0.5, 1.45));
+    for (let i = 0; i < 14; i++) burst(r, r.t + 0.1 + Math.random() * 1.7, 1400 * jit(0.5), 1.2, 0.18 + Math.random() * 0.25, 0.012 + Math.random() * 0.02);
+    return 2.2;
+  },
+  // wheel axle creak / wooden wheel tick: synth fallbacks of the recordings in public/audio
+  "wheel.creak": (r) => {
+    const g = env(r, filt(r, "bandpass", 520, 6, r.out), r.t, 0.9, 0.06, 0.2);
+    noise(r, r.pink, r.t, 0.3, g);
+    return 0.4;
+  },
+  "pot.tick": (r) => {
+    tone(r, "sine", 520 * r.rate * jit(0.05), r.t, 0.05, env(r, filt(r, "lowpass", 1400, 0.7, r.out), r.t, 0.8, 0.002, 0.05), 340);
+    burst(r, r.t, 700, 1.5, 0.35, 0.025);
+    return 0.12;
   },
   "pot.thock": (r) => {
     tone(r, "sine", 210 * r.rate, r.t, 0.1, env(r, r.out, r.t, 1, 0.002, 0.1), 90);
@@ -616,7 +617,7 @@ const BAJA: Record<string, Builder> = {
     return 0.2;
   },
   "pot.tink": (r) => {
-    [0, 0.17].forEach((a, i) => tone(r, "sine", (i ? 2350 : 2800) * r.rate * jit(0.02), r.t + a, 0.18, env(r, r.out, r.t + a, 0.7, 0.002, 0.18)));
+    [0, 0.17].forEach((a, i) => tone(r, "sine", (i ? 1900 : 2250) * r.rate * jit(0.02), r.t + a, 0.18, env(r, r.out, r.t + a, 0.6, 0.002, 0.18)));
     return 0.45;
   },
   "pot.bell": (r) => bell(r, 784 * r.rate, 0.55, 0.8),
@@ -633,7 +634,7 @@ const BAJA: Record<string, Builder> = {
     [784, 988, 1175, 1568].forEach((f, i) => bell(r, f * r.rate, 0.35, 0.75, r.out, r.t + i * 0.11));
     return 1.4;
   },
-  "wheel.ting": (r) => bell(r, 2400 * jit(0.04) * r.rate, 0.25, 0.8),
+  "wheel.ting": (r) => bell(r, 1650 * jit(0.04) * r.rate, 0.55, 0.8, filt(r, "lowpass", 4200, 0.6, r.out)),
   "wheel.ring": (r) => bell(r, 1700 * r.rate, 0.2, 0.5),
   "robot.boop": (r) => {
     tone(r, "sine", 520 * r.rate, r.t, 0.07, env(r, r.out, r.t, 0.9, 0.004, 0.07), 740 * r.rate);
@@ -693,38 +694,44 @@ function ctlLoop(id: string, r: Rig, build: (dst: AudioNode, s: Stops) => ((open
   return stopAll(s);
 }
 
-/** The wheel hum's pitch (Hz) from the wheel speed k = omega / OMEGA (clamped 0..1). */
-export const humHz = (k: number) => 70 + 90 * Math.min(1, Math.max(0, k));
+// Wheel and pottery beds are rolling rumbles of low band-passed noise (brown-ish), with a slow amplitude wobble at the rev
+// rate. No oscillator carries the sound, so there is no steady tone ("engine" hum).
+/** Soft rolling rumble into `dst`; returns the gain whose wobble rate / depth the caller sets. */
+function rumble(r: Rig, dst: AudioNode, s: Stops, lowHz: number, bandHz: number) {
+  const wob = r.ctx.createGain();
+  wob.gain.value = 0.65;
+  wob.connect(dst);
+  const bp = filt(r, "bandpass", bandHz, 0.8, filt(r, "lowpass", lowHz, 0.5, wob));
+  bufSrc(r, r.pink, bp, s);
+  const depth = r.ctx.createGain();
+  depth.gain.value = 0.3;
+  depth.connect(wob.gain);
+  const o = osc(r, "sine", 1, depth, s);
+  return { bp, rate: (hz: number) => o.frequency.setTargetAtTime(hz, r.ctx.currentTime, 0.1) };
+}
 
 const SPECIFIC_LOOPS: Record<string, LoopBuilder> = {
   "pot.hum": (r) =>
     ctlLoop("pot.hum", r, (dst, s) => {
-      const lp = filt(r, "lowpass", 600, 0.7, dst);
-      const a = osc(r, "triangle", humHz(0), lp, s);
-      const b = osc(r, "sine", humHz(0) * 2, lp, s);
-      bufSrc(r, r.pink, filt(r, "lowpass", 300, 0.7, dst), s);
+      const m = rumble(r, dst, s, 320, 140);
       return (k) => {
-        const t = r.ctx.currentTime;
-        a.frequency.setTargetAtTime(humHz(k), t, 0.1);
-        b.frequency.setTargetAtTime(humHz(k) * 2, t, 0.1);
+        m.bp.frequency.setTargetAtTime(110 + 70 * k, r.ctx.currentTime, 0.1);
+        m.rate(0.6 + 2.2 * k);
       };
     }),
   "pot.squish": (r) =>
     ctlLoop("pot.squish", r, (dst, s) => {
-      const bp = filt(r, "bandpass", 420, 1.4, dst);
+      const bp = filt(r, "bandpass", 380, 1.0, filt(r, "lowpass", 900, 0.5, dst));
       bufSrc(r, r.pink, bp, s);
-      lfo(r, 9, 140, bp.frequency, s);
-      return (k) => bp.frequency.setTargetAtTime(320 + 400 * k, r.ctx.currentTime, 0.1);
+      lfo(r, 6, 90, bp.frequency, s);
+      return (k) => bp.frequency.setTargetAtTime(300 + 260 * k, r.ctx.currentTime, 0.1);
     }),
   "wheel.whirr": (r) =>
     ctlLoop("wheel.whirr", r, (dst, s) => {
-      const bp = filt(r, "bandpass", 2200, 3, dst);
-      bufSrc(r, r.white, bp, s);
-      const o = osc(r, "triangle", 900, filt(r, "lowpass", 2400, 0.7, dst), s);
+      const m = rumble(r, dst, s, 420, 190);
       return (k) => {
-        const t = r.ctx.currentTime;
-        bp.frequency.setTargetAtTime(1800 + 1800 * k, t, 0.08);
-        o.frequency.setTargetAtTime(700 + 900 * k, t, 0.08);
+        m.bp.frequency.setTargetAtTime(150 + 130 * k, r.ctx.currentTime, 0.1);
+        m.rate(0.4 + 1.9 * k);
       };
     }),
   // ponga: a low brassy horn drone that swells slowly under the dance

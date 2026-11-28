@@ -92,16 +92,13 @@ export const MOTIFS: Record<string, [string, number, number][]> = {
   ],
   "skills-lab": [["shimmer", 0, 1]],
   timeline: [["tinkle", 0, 1]],
-  about: [
-    ["knock", 0, 1],
-    ["crackle", 0.35, 1],
-  ],
+  about: [], // captain: the knock + crackle at the home was irritating — silent on enter
   mailbox: [
     ["clank", 0, 1],
     ["slide", 0.15, 1],
   ],
   kiosk: [["blip", 0, 1]],
-  pottery: [["wheel.hum", 0, 1]],
+  pottery: [], // step35: the wheel hum sounded like an engine; the pottery bed is the soft wooden wheel now
 };
 export const ZONE_COOLDOWN_MS = 8000;
 
