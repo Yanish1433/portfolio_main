@@ -12,6 +12,7 @@ import Town from "./nepal/Town";
 import Props from "./nepal/Props";
 import Sky from "./nepal/Sky";
 import Island from "./nepal/Island";
+import SkyTemples from "./nepal/SkyTempleMeshes";
 import Labels from "./nepal/LabelSprites";
 import Rings from "./nepal/Rings";
 import Places from "./nepal/Places";
@@ -194,6 +195,7 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
         <Suspense fallback={null}>
           <Town />
           <Island lite={coarse} reducedMotion={reducedMotion} />
+          <SkyTemples lite={coarse} />
           <Places />
           <Props lite={coarse} reducedMotion={reducedMotion || !liveVideo} />
           <Ghar photo={aboutPhoto} />

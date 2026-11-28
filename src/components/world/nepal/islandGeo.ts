@@ -389,7 +389,8 @@ export function buildIslandGeometry() {
 // --- Floating rocks -------------------------------------------------------------------------------------
 
 /** The one tree on every floating rock, in the rock's unit space (rooted on the grass top, y = 0.02). */
-export const FLOAT_TREE = { tree: { kind: "broadleaf" as TreeId, seed: 5 }, x: -0.08, z: 0.04, scale: 0.17, cards: 150 };
+export const FLOAT_TREE = { tree: { kind: "broadleaf" as TreeId, seed: 5 }, x: 0.52, z: 0.12, scale: 0.13, cards: 150 };
+// (the tree stands at the rim of the grass disc: the sky temple (skyTemples.ts) takes the middle and the other side)
 
 /** The tree's leaf cards in the rock's unit space (shares the rock's instance matrices). Lite: half the cards. */
 export function floatLeafGeometry(lite = false) {
@@ -444,8 +445,8 @@ export function buildFloatRockGeometry() {
     const [a, b, c] = [bi.getX(t), bi.getX(t + 1), bi.getX(t + 2)];
     acc.triN(P(a), P(b), P(c), K(a), K(b), K(c), N(a), N(b), N(c));
   }
-  addTuft(acc, -0.55, 0.02, 0.3, 0.8, 7);
-  addTuft(acc, 0.5, 0.02, -0.5, 0.7, 9);
+  addTuft(acc, 0.12, 0.02, 0.64, 0.8, 7); // clear of the temple (skyTemples.ts) and the tree
+  addTuft(acc, 0.55, 0.02, -0.4, 0.7, 9);
   return acc.geometry();
 }
 
@@ -460,6 +461,17 @@ export const FLOAT_ROCKS: [number, number, number, number, number][] = [
   [-44, 2, 36, 2.8, 3.1],
   [52, 8, 30, 3.4, 5.8],
 ];
+
+/** The instance matrices of the first `count` floating rocks (position, the small tilt, yaw, uniform scale). Shared by the Island
+ *  (instanced rocks + leaves) and the sky temples (a `uRockM[]` uniform), so a temple sits on its rock exactly. */
+export function floatRockMatrices(count = FLOAT_ROCKS.length): THREE.Matrix4[] {
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  return FLOAT_ROCKS.slice(0, count).map(([x, y, z, s, yaw], i) => {
+    q.setFromEuler(e.set(0.05 * Math.sin(i * 2.1), yaw, 0.06 * Math.cos(i * 1.3)));
+    return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s));
+  });
+}
 
 // --- Waterfalls + spray + mist -------------------------------------------------------------------------
 

@@ -10,7 +10,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { getMaterials, timeUniform } from "./materials";
 import { skyUniforms } from "./Sky";
-import { FALL, FLOAT_ROCKS, buildFallGeometry, buildFloatRockGeometry, floatLeafGeometry, buildIslandGeometry } from "./islandGeo";
+import { FLOAT_MOTION_GLSL } from "./floatMotion";
+import { FALL, FLOAT_ROCKS, buildFallGeometry, floatRockMatrices, buildFloatRockGeometry, floatLeafGeometry, buildIslandGeometry } from "./islandGeo";
 
 /** Falling-water clock: runs at a quarter speed under reduced motion, so the water still reads as water. */
 const flowUniform = { value: 0 };
@@ -184,15 +185,13 @@ function applyFloatMotion(sh: { uniforms: Record<string, unknown>; vertexShader:
   // the leaf base patch (sway) already declares uTime: declaring it twice fails to compile ("uTime: redefinition")
   const decl = /uniform float uTime\b/.test(sh.vertexShader) ? "" : "\nuniform float uTime;";
   sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", `#include <common>${decl}`)
+    .replace("#include <common>", `#include <common>${decl}
+${FLOAT_MOTION_GLSL}`)
     .replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
-      vec3 ip = instanceMatrix[3].xyz;
-      float ph = ip.x * 0.37 + ip.z * 0.61;
-      transformed.y += sin(uTime * 0.5 + ph) * 0.1 + sin(uTime * 0.23 + ph * 1.7) * 0.06;
-      transformed.x += sin(uTime * 0.31 + ph * 2.3) * 0.04;
+      transformed += floatBob(instanceMatrix[3].xyz, uTime);
       #endif`,
     )
     .replace(
@@ -200,8 +199,7 @@ function applyFloatMotion(sh: { uniforms: Record<string, unknown>; vertexShader:
       `vec4 mvPosition = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
       mvPosition = instanceMatrix * mvPosition;
-      float oa = uTime * (0.012 + 0.012 * fract(ph * 3.1)) * (fract(ph * 7.7) > 0.5 ? 1.0 : -1.0);
-      mvPosition.xz += vec2(ip.x * (cos(oa) - 1.0) - ip.z * sin(oa), ip.x * sin(oa) + ip.z * (cos(oa) - 1.0));
+      mvPosition.xyz = floatOrbit(mvPosition.xyz, instanceMatrix[3].xyz, uTime);
       #endif
       mvPosition = modelViewMatrix * mvPosition;
       gl_Position = projectionMatrix * mvPosition;`,
@@ -265,14 +263,10 @@ export default function Island({ lite, reducedMotion = false }: { lite: boolean;
   useLayoutEffect(() => {
     const m = rockRef.current;
     if (!m) return;
-    const q = new THREE.Quaternion();
-    const e = new THREE.Euler();
-    const mat = new THREE.Matrix4();
     const col = new THREE.Color();
     const tints = ["#ffffff", "#f0e6d8", "#e8ecf0", "#f6ecd6"];
-    rocks.forEach(([x, y, z, s, yaw], i) => {
-      q.setFromEuler(e.set(0.05 * Math.sin(i * 2.1), yaw, 0.06 * Math.cos(i * 1.3)));
-      m.setMatrixAt(i, mat.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)));
+    floatRockMatrices(rocks.length).forEach((mat, i) => {
+      m.setMatrixAt(i, mat);
       m.setColorAt(i, col.set(tints[i % tints.length]));
     });
     m.instanceMatrix.needsUpdate = true;
