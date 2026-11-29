@@ -175,6 +175,33 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
         camera={{ fov: 45, near: 0.5, far: 280, position: [0, 11, 18] }}
         gl={{ antialias: !bloom, powerPreference: "high-performance" }}
         style={{ touchAction: "none" }}
+        onCreated={({ gl }) => {
+          // When the browser kills the GPU (low memory, driver reset) the scene goes black while the HTML UI stays.
+          // Three/postprocessing rarely come back cleanly, so show a short note and reload the page once.
+          const el = gl.domElement;
+          el.addEventListener("webglcontextlost", (e) => {
+            e.preventDefault();
+            if (document.getElementById("gl-lost")) return;
+            const n = document.createElement("div");
+            n.id = "gl-lost";
+            n.textContent = "Your browser reset the 3D graphics. Reloading the town…";
+            n.style.cssText =
+              "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9999;background:#120c08;color:#f5e6c8;font:600 18px system-ui,sans-serif;text-align:center;padding:24px";
+            document.body.appendChild(n);
+            let reloaded = false;
+            try {
+              reloaded = sessionStorage.getItem("gl-lost-reload") === "1";
+              sessionStorage.setItem("gl-lost-reload", "1");
+            } catch {}
+            if (reloaded) n.textContent = "The 3D graphics stopped. Close other heavy tabs or apps, then refresh this page.";
+            else window.setTimeout(() => window.location.reload(), 1500);
+          });
+          window.setTimeout(() => {
+            try {
+              sessionStorage.removeItem("gl-lost-reload"); // a healthy minute clears the one-reload guard
+            } catch {}
+          }, 60000);
+        }}
         aria-label="Interactive 3D portfolio world: a Newari heritage square. Click or tap the ground to walk."
       >
         {adaptive && perfOn && (
