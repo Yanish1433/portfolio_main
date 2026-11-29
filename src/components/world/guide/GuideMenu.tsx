@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWorld } from "@/store/world";
 import { playerPos, worldControl } from "../input";
 import { startQuickTour } from "../robot/actions";
+import { replayOnboarding } from "../onboarding/steps";
 import { arrivedAt } from "./footprints";
 import { cardClass, pillClass } from "@/components/book";
 import { SECTIONS, sectionTarget, type Section } from "./sections";
@@ -61,6 +62,7 @@ export default function GuideMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Go to a section"
+        data-tour="go"
         title="Go to a section"
         onClick={() => setOpen((o) => !o)}
       >
@@ -88,6 +90,12 @@ export default function GuideMenu() {
               </button>
             </li>
           ))}
+          <li role="none">
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); replayOnboarding(); }} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left transition hover:bg-[#c9a227]/30">
+              <span aria-hidden="true">❓</span>
+              Help
+            </button>
+          </li>
         </ul>
       )}
       {guide && !open && (

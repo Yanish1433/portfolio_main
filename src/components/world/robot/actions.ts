@@ -13,6 +13,7 @@ import { robotMotion, useRobot } from "./robotStore";
 import { HALL, LEAD_ID, realUrl } from "../halls/content";
 import { spotByKey, ZONE_FACE } from "../halls/layout";
 import { visit } from "../halls/visit";
+import { replayOnboarding } from "../onboarding/steps";
 
 // The engine's ZoneIds are the same strings as zones.ts, so no mapping is needed.
 // This line stops compiling if the two unions ever drift apart.
@@ -303,6 +304,12 @@ export function greet() {
 export async function ask(text: string) {
   const msg = text.trim();
   const world = useWorld.getState();
+  if (/^help[?!. ]*$/i.test(msg)) {
+    // step39: the word "help" replays the welcome (no interrupt: it must not cancel anything it starts)
+    replayOnboarding();
+    useRobot.getState().say("Sure! Here's the quick welcome again.");
+    return;
+  }
   world.interrupt(); // chat input aborts a tour / robot-led walk
   if (msg === "__stop_tour__") {
     useRobot.getState().say("Tour stopped. Ask me anything!", [

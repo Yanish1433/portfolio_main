@@ -5,7 +5,9 @@ import { profile, type Project } from "@/content/profile";
 import { featuredProjects } from "@/content/showcase";
 import { ExploreDoor, ReadDoor } from "@/components/landing/Doors";
 import { Greeting } from "@/components/landing/Greeting";
-import { PagodaBg } from "@/components/landing/PagodaBg";
+import { Hero } from "@/components/landing/Hero";
+import { PeekStrip } from "@/components/landing/Peek";
+import { HERO_PRELOAD_SCRIPT } from "@/components/landing/heroImages";
 import { RECRUITER_HREF } from "@/components/landing/routes";
 import s from "@/components/landing/landing.module.css";
 import TimePill from "@/lib/time/TimePill";
@@ -40,26 +42,29 @@ export default function Landing() {
     <div className={s.root} data-time-root data-landing-root suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: TIME_SCRIPT }} />
       <link rel="preload" href="/fonts/Kalam-Regular-devanagari.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-      <PagodaBg />
+      <script dangerouslySetInnerHTML={{ __html: HERO_PRELOAD_SCRIPT }} />
+      <Hero />
       <div className={s.topBar} data-hud="top-bar">
         <SoundToggle className="h-11 min-w-11 sm:h-10" />
         <TimePill />
       </div>
-      <i className={s.sparks} aria-hidden="true">
-        <b /><b /><b /><b /><b /><b />
-      </i>
       <main className={s.main}>
-        <Greeting>
-          <p className={s.namaste} lang="ne">नमस्ते</p>
-          <h1 className={s.welcome}>Welcome to my portfolio</h1>
-          <p className={s.who}>
-            {profile.name} · {profile.title}
-          </p>
-        </Greeting>
-        <div className={s.doors}>
-          <ExploreDoor />
-          <ReadDoor />
-        </div>
+        <section className={s.first}>
+          <Greeting>
+            <p className={s.namaste} lang="ne">नमस्ते</p>
+            <h1 className={s.welcome}>A whole Bhaktapur town, built in code.</h1>
+            <p className={s.walk}>Walk in. Everything inside is me.</p>
+            <p className={s.who}>
+              {profile.name} · {profile.title}
+            </p>
+          </Greeting>
+          <div className={s.doors}>
+            <ExploreDoor />
+            <ReadDoor />
+          </div>
+        </section>
+        <div className={s.below}>
+        <PeekStrip />
         {proof.length > 0 && (
           <ul className={s.proof} aria-label="A few projects">
             {proof.map((p, i) => (
@@ -72,6 +77,7 @@ export default function Landing() {
             ))}
           </ul>
         )}
+        </div>
       </main>
     </div>
   );

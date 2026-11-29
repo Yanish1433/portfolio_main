@@ -14,6 +14,7 @@ import { play } from "@/lib/sound";
 import { isTypingTarget } from "@/store/world";
 import { PageActive } from "./active";
 import { Cover } from "./Cover";
+import { RecruiterHints } from "../RecruiterHints";
 import { RIBBONS, chapterOfView, dragProgress, easeTurn, hashForPage, hashToPage, leafAngle, riffleCount, shouldComplete, viewStart } from "./nav";
 import type { PageMeta } from "./nav";
 import s from "./recruiterBook.module.css";
@@ -550,6 +551,17 @@ export function RecruiterBook({ pages, name, title }: { pages: PageDef[]; name: 
             </a>
           ))}
         </nav>
+
+        <RecruiterHints
+          active={coverGone}
+          onContact={() => {
+            const t = hashToPage("#contact", metas);
+            if (t !== null) {
+              play("ui.tick");
+              goTo(t);
+            }
+          }}
+        />
 
         <div className={s.sparks} aria-hidden="true">
           {[8, 22, 37, 55, 71, 88].map((x, k) => (

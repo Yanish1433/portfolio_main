@@ -4,12 +4,14 @@ import { chipClass } from "@/components/book";
 import { useRobot } from "./robotStore";
 import { openGuideNow } from "./actions";
 import { useBagh } from "../baghchal/store";
+import { useOnboarding } from "../onboarding/store";
 
 /** The small default state of the robot guide: one tap opens the guide. A dot pulses when it has a tip. */
 export default function GuideChip({ className = "" }: { className?: string }) {
   const hasTip = useRobot((s) => !!s.pendingTip);
   const baghOpen = useBagh((s) => s.phase !== "off"); // captain: no guide chip over the Bagh-Chal board
-  if (baghOpen) return null;
+  const welcome = useOnboarding((s) => s.showing); // step39: not while the welcome card is open
+  if (baghOpen || welcome) return null;
   return (
     <button
       type="button"

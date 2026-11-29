@@ -1,119 +1,150 @@
-/* Landing: a welcome with two doors. Day = warm paper under a light sky; night = the lamp glows, the title shines gold.
-   data-theme (day|night) and --glow (0..1) are set before paint by lib/time/timeScript. Text colour follows data-theme only
-   (never a mix), so contrast holds at every minute: ink #2b1d14 on paper/sky >= 11:1, gold #ffe08a on #1b120c >= 12:1.
-   Only transform and opacity animate. Reduced motion: static. */
+/* Landing: the real town as a living full-bleed picture, a teaser headline, one carved-wood door, a peek strip, the project polaroids.
+   data-theme (day|night), data-tod and --glow (0..1) are set before paint by lib/time/timeScript. Text sits on a fixed dark veil in
+   BOTH themes, so cream #fff3d0 / gold #ffe08a over it keeps AA contrast whatever the picture. Only transform and opacity animate.
+   Reduced motion: a still picture, no push-in, no dust, no waving. */
 @font-face { font-family: "Kalam"; font-weight: 400; font-display: swap; src: url(/fonts/Kalam-Regular-devanagari.woff2) format("woff2"); unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
 @font-face { font-family: "Kalam"; font-weight: 400; font-display: swap; src: url(/fonts/Kalam-Regular-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+2026, U+20AC, U+2190-2193, U+2197, U+279A; }
 @font-face { font-family: "Kalam"; font-weight: 600 700; font-display: swap; src: url(/fonts/Kalam-Bold-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2022, U+2026, U+20AC, U+2190-2193, U+2197, U+279A; }
 
 .root {
   --g: var(--glow, 0);
-  --ink: #2b1d14; --red: #8f3320; --paper: #f6ead0; --wood: #3e2416;
-  position: relative; min-height: 100svh; overflow-x: hidden; color: var(--ink);
+  --ink: #2b1d14; --red: #8f3320; --paper: #f6ead0; --wood: #3e2416; --gold: #ffe08a; --cream: #fff3d0;
+  position: relative; min-height: 100svh; overflow-x: hidden; color: var(--cream);
   font-family: Kalam, Mukta, "Nirmala UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
-  background: linear-gradient(180deg, #cfe6f5 0%, #f1ead3 55%, #f6ead0 100%);
+  background: #1b120c;
 }
-.root[data-theme="night"] { --ink: #ffe9b0; --paper: #e6d6b2; background: #1b120c; }
-.root :focus-visible { outline: 3px solid #a67c00; outline-offset: 3px; border-radius: 6px; }
-.root[data-theme="night"] :focus-visible { outline-color: #ffe08a; }
+.root :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
 
-/* ---- the pagoda behind everything: poster in CSS, one optional video, a veil that keeps text readable */
-.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #1b120c url("/recruiter/poster-day.webp") center / cover no-repeat; }
-.root[data-theme="night"] .bg { background-image: url("/recruiter/poster-night.webp"); }
-.bgVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.8s ease; }
-.bgVideo[data-on="true"] { opacity: 1; }
-.bgShade { position: absolute; inset: 0; background: rgba(246, 234, 208, 0.84); }
-.root[data-theme="night"] .bgShade { background: radial-gradient(ellipse at 50% 40%, rgba(18, 10, 5, 0.5), rgba(18, 10, 5, 0.82)); }
-@media (max-width: 900px), (prefers-reduced-motion: reduce) { .bgVideo { display: none; } }
+/* ---- the hero: the real town, fixed and full-bleed. Photo by [data-tod] (set before paint), cloud strips, dust, glows, a readable veil. */
+.hero { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #1b120c; --px: 0; --py: 0; }
+.stage { position: absolute; inset: 0; transform-origin: 50% 60%; }
+.pic, .picFrom { position: absolute; inset: 0; background: center / cover no-repeat; }
+.picFrom { opacity: 0; }
+@keyframes pushin { from { transform: scale(1); } to { transform: scale(1.07); } }
+
+.root[data-tod="morning"] .pic { background-image: url("/landing/hero/morning-wide.webp"); background-image: image-set(url("/landing/hero/morning-wide.avif") type("image/avif"), url("/landing/hero/morning-wide.webp") type("image/webp")); }
+.root[data-tod="day"] .pic { background-image: url("/landing/hero/day-wide.webp"); background-image: image-set(url("/landing/hero/day-wide.avif") type("image/avif"), url("/landing/hero/day-wide.webp") type("image/webp")); }
+.root[data-tod="evening"] .pic { background-image: url("/landing/hero/evening-wide.webp"); background-image: image-set(url("/landing/hero/evening-wide.avif") type("image/avif"), url("/landing/hero/evening-wide.webp") type("image/webp")); }
+.root[data-tod="night"] .pic { background-image: url("/landing/hero/night-wide.webp"); background-image: image-set(url("/landing/hero/night-wide.avif") type("image/avif"), url("/landing/hero/night-wide.webp") type("image/webp")); }
+.picFrom[data-from="morning"] { background-image: url("/landing/hero/morning-wide.webp"); }
+.picFrom[data-from="day"] { background-image: url("/landing/hero/day-wide.webp"); }
+.picFrom[data-from="evening"] { background-image: url("/landing/hero/evening-wide.webp"); }
+.picFrom[data-from="night"] { background-image: url("/landing/hero/night-wide.webp"); }
+@media (orientation: portrait) {
+  .root[data-tod="morning"] .pic { background-image: url("/landing/hero/morning-tall.webp"); background-image: image-set(url("/landing/hero/morning-tall.avif") type("image/avif"), url("/landing/hero/morning-tall.webp") type("image/webp")); }
+  .root[data-tod="day"] .pic { background-image: url("/landing/hero/day-tall.webp"); background-image: image-set(url("/landing/hero/day-tall.avif") type("image/avif"), url("/landing/hero/day-tall.webp") type("image/webp")); }
+  .root[data-tod="evening"] .pic { background-image: url("/landing/hero/evening-tall.webp"); background-image: image-set(url("/landing/hero/evening-tall.avif") type("image/avif"), url("/landing/hero/evening-tall.webp") type("image/webp")); }
+  .root[data-tod="night"] .pic { background-image: url("/landing/hero/night-tall.webp"); background-image: image-set(url("/landing/hero/night-tall.avif") type("image/avif"), url("/landing/hero/night-tall.webp") type("image/webp")); }
+  .picFrom[data-from="morning"] { background-image: url("/landing/hero/morning-tall.webp"); }
+  .picFrom[data-from="day"] { background-image: url("/landing/hero/day-tall.webp"); }
+  .picFrom[data-from="evening"] { background-image: url("/landing/hero/evening-tall.webp"); }
+  .picFrom[data-from="night"] { background-image: url("/landing/hero/night-tall.webp"); }
+}
+
+.clouds { position: absolute; inset: 0; overflow: hidden; transform: translate3d(calc(var(--px) * -10px), calc(var(--py) * -5px), 0); }
+.clouds i { position: absolute; left: 0; width: 200%; background-repeat: repeat-x; opacity: 0.5; }
+.cloudA { top: 6%; height: 22%; background-size: 50% 100%;
+  background-image: radial-gradient(ellipse 18% 34% at 12% 55%, #fff 0%, transparent 70%), radial-gradient(ellipse 14% 28% at 34% 40%, #fff 0%, transparent 70%), radial-gradient(ellipse 20% 36% at 70% 60%, #fff 0%, transparent 70%); }
+.cloudB { bottom: 8%; height: 26%; background-size: 50% 100%; opacity: 0.38 !important;
+  background-image: radial-gradient(ellipse 22% 30% at 20% 50%, #fff 0%, transparent 70%), radial-gradient(ellipse 16% 26% at 58% 62%, #fff 0%, transparent 70%), radial-gradient(ellipse 18% 32% at 88% 45%, #fff 0%, transparent 70%); }
+.root[data-theme="night"] .clouds i { opacity: 0.14; }
+.root[data-theme="night"] .cloudB { opacity: 0.1 !important; }
+@keyframes drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+
+/* warm diyo glows, only when it is dark: soft pulsing pools low on the island */
+.diyo { position: absolute; inset: 0; opacity: 0; transition: opacity 1.5s ease; transform: translate3d(calc(var(--px) * -6px), calc(var(--py) * -3px), 0);
+  background: radial-gradient(circle at 36% 66%, rgba(255, 170, 70, 0.5), transparent 9%), radial-gradient(circle at 50% 70%, rgba(255, 180, 80, 0.55), transparent 10%), radial-gradient(circle at 63% 65%, rgba(255, 170, 70, 0.45), transparent 8%), radial-gradient(circle at 44% 58%, rgba(255, 190, 90, 0.4), transparent 6%); }
+.root[data-theme="night"] .diyo { opacity: calc(0.45 + var(--g) * 0.55); }
+@keyframes flicker { 0%, 100% { filter: brightness(1); } 40% { filter: brightness(0.82); } 70% { filter: brightness(1.12); } }
+
+.dust { position: absolute; inset: 0; width: 100%; height: 100%; transform: translate3d(calc(var(--px) * 12px), calc(var(--py) * 8px), 0); }
+
+/* the veil: a dark soft pool behind the words so cream/gold text keeps AA contrast over any picture, day or night */
+.veil { position: absolute; inset: 0;
+  background: radial-gradient(ellipse 60% 40% at 50% 40%, rgba(20, 10, 4, 0.45), rgba(20, 10, 4, 0.2) 60%, transparent 100%), linear-gradient(180deg, rgba(20, 10, 4, 0.5) 0%, transparent 18%, transparent 62%, rgba(20, 10, 4, 0.78) 100%); }
+
+/* the endless motion starts only once the page is loaded and idle (Hero sets data-live): nothing decorative competes with the first paint */
+.root[data-live] .stage { animation: pushin 40s ease-in-out infinite alternate; }
+.root[data-live] .cloudA { animation: drift 120s linear infinite; }
+.root[data-live] .cloudB { animation: drift 80s linear infinite reverse; }
+.root[data-live] .flags b { animation: wave 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -0.23s); }
+.root[data-live] .namaste { animation: leaf 7s ease-in-out infinite; }
+.root[data-theme="night"][data-live] .diyo { animation: flicker 3.4s ease-in-out infinite; }
+
+/* prayer flags waving across the top */
+.flags { position: fixed; top: 0; left: 0; right: 0; z-index: 3; height: 56px; display: flex; justify-content: space-between; padding: 0 2%; pointer-events: none; }
+.string { position: absolute; left: -2%; right: -2%; top: 8px; height: 2px; background: rgba(60, 35, 15, 0.8); border-radius: 50%; }
+.flags b { position: relative; top: 8px; width: 18px; height: 24px; transform-origin: 50% 0; animation-delay: calc(var(--i) * -0.23s); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%); }
+.flags b:nth-of-type(5n + 1) { background: #2f6fb5; } .flags b:nth-of-type(5n + 2) { background: #f1ead9; } .flags b:nth-of-type(5n + 3) { background: #c8402a; }
+.flags b:nth-of-type(5n + 4) { background: #3f8a4e; } .flags b:nth-of-type(5n + 5) { background: #e9b730; }
+@keyframes wave { 0%, 100% { transform: rotate(-5deg) skewX(-4deg); } 50% { transform: rotate(6deg) skewX(5deg); } }
+@media (max-width: 640px) { .flags b:nth-of-type(2n) { display: none; } .clouds, .dust { display: none; } .root[data-live] .stage { animation: none; } }
 
 .topBar { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 40; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); }
 .topBar button { min-height: 44px; }
 @media (min-width: 1100px) { .topBar button { min-height: 40px; } }
 
-/* ---- the greeting */
-.main { position: relative; z-index: 2; box-sizing: border-box; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 64px 20px 40px; }
-.greeting { position: relative; text-align: center; max-width: 40rem; }
-.namaste { margin: 0; font-size: clamp(3.4rem, 11vw, 6.5rem); line-height: 1.1; color: var(--red); }
-.root[data-theme="night"] .namaste { color: #ffe08a; text-shadow: 0 0 calc(var(--g) * 26px) rgba(255, 196, 90, calc(var(--g) * 0.85)); }
-.welcome { margin: 0; font-size: clamp(1.6rem, 5vw, 2.5rem); font-weight: 700; line-height: 1.2; color: var(--ink); }
-.root[data-theme="night"] .welcome { color: #ffe08a; text-shadow: 0 0 calc(var(--g) * 20px) rgba(255, 196, 90, calc(var(--g) * 0.8)); }
-.who { margin: 8px 0 0; font-size: clamp(1.05rem, 3vw, 1.25rem); color: var(--ink); }
+/* ---- the headline block */
+.main { position: relative; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; }
+.first { box-sizing: border-box; min-height: 100svh; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 70px 20px 210px; }
+.greeting { position: relative; isolation: isolate; text-align: center; max-width: 56rem; display: flex; flex-direction: column; gap: 6px; animation: rise 0.9s ease-out both; text-shadow: 0 2px 14px rgba(15, 7, 2, 0.8); }
+.greeting::before { content: ""; position: absolute; inset: -44px -10%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(20, 10, 4, 0.72) 0%, rgba(20, 10, 4, 0.56) 48%, transparent 74%); }
+.namaste { margin: 0; font-size: clamp(3.6rem, 12vw, 7rem); line-height: 1.1; color: var(--gold);
+  background: linear-gradient(100deg, #f0c24d 10%, #fff6c8 34%, #ffd966 50%, #e7b13a 68%, #fff0a8 88%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(15, 7, 2, 0.75)) drop-shadow(0 0 calc(var(--g) * 18px) rgba(255, 196, 90, calc(var(--g) * 0.7))); }
+@keyframes leaf { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
+.welcome { margin: 0; font-size: clamp(1.6rem, 4.6vw, 2.7rem); font-weight: 700; line-height: 1.2; color: var(--cream); }
+.walk { margin: 0; font-size: clamp(1.3rem, 3.8vw, 1.65rem); font-weight: 700; color: var(--gold); }
+.who { margin: 6px 0 0; font-size: clamp(1rem, 2.8vw, 1.15rem); color: var(--cream); opacity: 0.95; }
 
-/* ---- two doors */
-.doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: min(52rem, 100%); }
-.door {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 14px 18px; text-align: center; text-decoration: none; color: #2b1d14;
-  border-radius: 12px; background: var(--paper) url(/textures/ui/lokta-paper.png) repeat; border: 2px solid var(--wood);
-  box-shadow: 0 8px 22px rgba(40, 20, 8, 0.3), 0 0 calc(var(--g) * 40px) rgba(255, 183, 77, calc(var(--g) * 0.5));
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
+/* ---- the main action: a carved wooden door; hover/focus leaves it open a crack, gold light spills out */
+.doors { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.enter { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; width: min(23rem, 88vw); min-height: 4.4rem; padding: 14px 26px; text-decoration: none; color: var(--gold);
+  border-radius: 34px 34px 8px 8px; border: 3px solid #2a170b; background: #120a05;
+  box-shadow: 0 0 0 2px rgba(229, 193, 88, 0.75), 0 12px 30px rgba(10, 4, 0, 0.6), 0 0 calc(18px + var(--g) * 30px) rgba(255, 183, 77, 0.4); transition: transform 0.35s ease, box-shadow 0.35s ease; overflow: hidden; animation: rise 0.9s 0.25s ease-out both; }
+.enterLight { position: absolute; inset: 0; z-index: -2; background: radial-gradient(ellipse 40% 120% at 50% 50%, #fff3b8 0%, #ffc95c 40%, #e08a1e 100%); }
+.leaf { position: absolute; top: 0; bottom: 0; width: 50%; z-index: -1; transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
+  background: radial-gradient(circle at 18% 50%, #e5c158 0 3px, transparent 4px), radial-gradient(circle at 82% 50%, #e5c158 0 3px, transparent 4px), #3e2416 url(/textures/ui/lokta-wood.png) repeat; box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(229, 193, 88, 0.35); }
+.leafL { left: 0; border-radius: 30px 0 0 0; } .leafR { right: 0; border-radius: 0 30px 0 0; }
+.enterLabel { font-size: clamp(1.35rem, 4vw, 1.7rem); font-weight: 700; line-height: 1.2; text-shadow: 0 2px 6px #000, 0 0 12px rgba(0, 0, 0, 0.9); }
+.enter:hover, .enter:focus-visible { transform: translateY(-3px) scale(1.03); box-shadow: 0 0 0 2px #ffe08a, 0 14px 34px rgba(10, 4, 0, 0.6), 0 0 56px rgba(255, 190, 80, 0.75); }
+.enter:hover .leafL, .enter:focus-visible .leafL { transform: translateX(-9px); }
+.enter:hover .leafR, .enter:focus-visible .leafR { transform: translateX(9px); }
+.enter[data-go="true"] { transform: scale(1.12); opacity: 0.1; transition: transform 0.45s ease-in, opacity 0.45s ease-in; }
+.enter[data-go="true"] .leafL { transform: translateX(-60%); } .enter[data-go="true"] .leafR { transform: translateX(60%); }
+.quick { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; font-size: 1.1rem; font-weight: 600; text-decoration: none; color: var(--cream); border-radius: 999px; border: 2px solid rgba(255, 224, 138, 0.7); background: rgba(24, 12, 5, 0.6); transition: background 0.25s, transform 0.25s; animation: rise 0.9s 0.4s ease-out both; }
+.quick:hover, .quick:focus-visible { background: rgba(60, 30, 12, 0.85); transform: translateY(-2px); }
+
+/* ---- below the fold: a carved-wood band with the peek strip and the project polaroids */
+.below { box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 44px; padding: 40px 18px 64px; border-top: 3px solid rgba(229, 193, 88, 0.7);
+  background: linear-gradient(180deg, rgba(27, 18, 12, 0.94), rgba(27, 18, 12, 0.98)); }
+.peekSection { width: min(72rem, 100%); }
+.peekH { margin: 0 0 16px; text-align: center; font-size: clamp(1.5rem, 4vw, 2rem); color: var(--gold); }
+.peek { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.tile { position: relative; display: block; overflow: hidden; border-radius: 10px; border: 2px solid #5a3a20; background: #120a05; text-decoration: none; color: var(--cream); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); transition: transform 0.3s, border-color 0.3s; }
+.tile:hover, .tile:focus-visible { transform: translateY(-4px); border-color: var(--gold); }
+.tile video { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; background: #120a05; }
+.tile span { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 8px; font-size: 1.1rem; font-weight: 700; text-align: center; background: linear-gradient(180deg, transparent, rgba(12, 6, 2, 0.88)); }
+@media (max-width: 700px) {
+  .peek { display: flex; overflow-x: auto; gap: 12px; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+  .peek li { flex: 0 0 78%; scroll-snap-align: center; }
 }
-.door:hover, .door:focus-visible { transform: translateY(-4px) scale(1.02); }
-.doorTitle { font-size: clamp(1.25rem, 3.4vw, 1.6rem); font-weight: 700; line-height: 1.2; }
-.doorMeta { font-size: 1.05rem; color: #6b2414; }
-.doorWorld[data-go="true"] { transform: scale(1.18); opacity: 0.2; transition: transform 0.42s ease-in, opacity 0.42s ease-in; }
 
-.preview { position: relative; width: 100%; aspect-ratio: 16 / 10; margin-bottom: 8px; overflow: hidden; border-radius: 8px; background: #1b120c center / cover no-repeat; }
-/* the town overview for the current time: one background per [data-tod], so only that picture downloads (set before first paint by timeScript) */
-.root[data-tod="morning"] .preview { background-image: url("/landing/town-morning.webp"); }
-.root[data-tod="day"] .preview { background-image: url("/landing/town-day.webp"); }
-.root[data-tod="evening"] .preview { background-image: url("/landing/town-evening.webp"); }
-.root[data-tod="night"] .preview { background-image: url("/landing/town-night.webp"); }
-/* cross-fade: the picture just left sits on top, then fades out */
-.fade { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: center / cover no-repeat; }
-.fade[data-from="morning"] { background-image: url("/landing/town-morning.webp"); }
-.fade[data-from="day"] { background-image: url("/landing/town-day.webp"); }
-.fade[data-from="evening"] { background-image: url("/landing/town-evening.webp"); }
-.fade[data-from="night"] { background-image: url("/landing/town-night.webp"); }
-.preview { isolation: isolate; }
-.preview::before { content: ""; position: absolute; inset: 0; background: inherit; transition: transform 0.6s ease; }
-.door:hover .preview::before, .door:focus-visible .preview::before { transform: scale(1.05); }
-.sweep { position: absolute; inset: 0; pointer-events: none; opacity: 0; transform: translateX(-100%); background: linear-gradient(105deg, transparent 35%, rgba(255, 244, 214, 0.35) 50%, transparent 65%); }
-.door:hover .sweep, .door:focus-visible .sweep { animation: sweep 0.9s ease-out; }
-@keyframes sweep { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(100%); } }
-@media (prefers-reduced-motion: reduce) { .preview::before { transition: none; } .door:hover .preview::before, .door:focus-visible .preview::before { transform: none; } .door:hover .sweep, .door:focus-visible .sweep { animation: none; } }
-
-/* the closed book: wood cover on a hinge, a paper corner that lifts */
-.book { position: relative; width: 100%; aspect-ratio: 16 / 10; margin-bottom: 8px; perspective: 900px; }
-.inside { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 0 18%; border-radius: 4px 8px 8px 4px; background: #f1e2bd url(/textures/ui/lokta-paper.png) repeat; box-shadow: inset 8px 0 14px rgba(60, 30, 10, 0.35); }
-.inside i { display: block; height: 3px; border-radius: 2px; background: rgba(43, 29, 20, 0.45); }
-.cover {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 4px 8px 8px 4px; transform-origin: left center; backface-visibility: hidden;
-  background: var(--wood) url(/textures/ui/lokta-wood.png) repeat; color: #ffe08a; font-size: clamp(2rem, 6vw, 3rem);
-  box-shadow: inset 0 0 0 3px rgba(229, 193, 88, 0.6), inset 0 0 40px rgba(0, 0, 0, 0.5), 0 0 calc(var(--g) * 30px) rgba(255, 196, 90, calc(var(--g) * 0.7));
-  transition: transform 0.6s cubic-bezier(0.55, 0, 0.2, 1);
-}
-.coverGlyph { text-shadow: 0 0 calc(var(--g) * 14px) rgba(255, 196, 90, calc(var(--g) * 0.9)); }
-.doorBook[data-open="true"] .cover { transform: rotateY(-172deg); }
-.lift { position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; border-radius: 100% 0 8px 0 / 100% 0 8px 0; transform-origin: 100% 100%; transition: transform 0.25s ease;
-  background: linear-gradient(135deg, transparent 50%, rgba(60, 30, 10, 0.3) 50%, #f1e2bd 54%, #d6c18e); }
-.doorBook:hover .lift, .doorBook:focus-visible .lift { transform: scale(1.6) rotate(-4deg); }
-
-/* ---- proof: three taped photos */
-.proof { display: flex; justify-content: center; gap: 22px; margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
+/* ---- project polaroids */
+.proof { display: flex; justify-content: center; gap: 22px; margin: 0; padding: 12px 0 0; list-style: none; flex-wrap: wrap; }
 .photo { transform: rotate(var(--tilt, 0deg)); }
-.photo a { position: relative; display: block; width: clamp(130px, 28vw, 220px); padding: 6px 6px 8px; text-decoration: none; color: #2b1d14; background: #fdf6e3; box-shadow: 0 3px 10px rgba(40, 20, 8, 0.4); transition: transform 0.25s; }
+.photo a { position: relative; display: block; width: clamp(130px, 28vw, 220px); padding: 6px 6px 8px; text-decoration: none; color: #2b1d14; background: #fdf6e3; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5); transition: transform 0.25s; }
 .photo a::before { content: ""; position: absolute; top: -9px; left: 50%; width: 56px; height: 18px; margin-left: -28px; background: rgba(230, 205, 140, 0.8); transform: rotate(-3deg); }
 .photo a:hover, .photo a:focus-visible { transform: translateY(-3px) scale(1.04); }
 .photo img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: #2a1c12; }
 .photo span { display: block; margin-top: 4px; font-size: 0.95rem; font-weight: 600; line-height: 1.2; }
 
-/* ---- night: a few diyo sparks drift up */
-.sparks { position: fixed; inset: 0; z-index: 1; display: none; pointer-events: none; }
-.root[data-theme="night"] .sparks { display: block; opacity: var(--g); }
-.sparks b { position: absolute; bottom: -10px; width: 5px; height: 5px; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 8px 2px rgba(255, 190, 80, 0.8); animation: rise 9s linear infinite; }
-.sparks b:nth-child(1) { left: 12%; animation-delay: 0s; } .sparks b:nth-child(2) { left: 28%; animation-delay: -3s; animation-duration: 11s; }
-.sparks b:nth-child(3) { left: 46%; animation-delay: -6s; } .sparks b:nth-child(4) { left: 63%; animation-delay: -1.5s; animation-duration: 12s; }
-.sparks b:nth-child(5) { left: 79%; animation-delay: -7s; } .sparks b:nth-child(6) { left: 91%; animation-delay: -4s; animation-duration: 10s; }
-@keyframes rise { from { transform: translate3d(0, 0, 0); opacity: 0; } 12% { opacity: 1; } to { transform: translate3d(24px, -105svh, 0); opacity: 0; } }
-
-/* ---- phones: doors stack, "Read it fast" first */
-@media (max-width: 640px) {
-  .main { justify-content: flex-start; gap: 20px; padding-top: 60px; }
-  .doors { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .doorBook { order: -1; }
-}
-
+@media (max-width: 640px) { .first { padding-top: 76px; padding-bottom: 150px; gap: 22px; } }
 @media (prefers-reduced-motion: reduce) {
-  .door, .door:hover, .door:focus-visible, .cover, .lift, .photo a { transition: none; transform: none; }
-  .sparks { display: none !important; }
+  .stage, .cloudA, .cloudB, .flags b, .namaste, .diyo, .greeting, .enter, .quick { animation: none !important; }
+  .enter, .leaf, .quick, .tile, .photo a { transition: none; }
+  .enter:hover, .enter:focus-visible, .tile:hover, .quick:hover { transform: none; }
+  .dust { display: none; }
+  .clouds, .diyo { transform: none; }
 }

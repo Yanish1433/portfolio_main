@@ -1,4 +1,4 @@
-// Town overview thumbnails for the landing "Explore my 3D world" door: public/landing/town-{morning,day,evening,night}.webp
+// Landing hero pictures (step40): public/landing/hero/{morning,day,evening,night}-{wide,tall}.{avif,webp}. Wide = 1920x1200, tall = 1080x1600 (phones).
 //
 // Re-run after the island / waterfall upgrades (20a, 20b):
 //   1. start the app (production `next start` or `next dev`) on any port, e.g. 3152
@@ -22,12 +22,13 @@ const arg = (k, d) => {
   return i > 0 ? process.argv[i + 1] : d;
 };
 const BASE = arg("base", "http://localhost:3152").replace(/\/$/, "");
-const OUT = path.resolve(arg("out", "public/landing"));
+const OUT = path.resolve(arg("out", "public/landing/hero"));
+const CROP = arg("crop", "");
+const SHOTS = { wide: { w: 1920, h: 1200, pose: [0, 40, 60, 0, -5, -16] }, tall: { w: 1080, h: 1600, pose: [0, 62, 92, 0, -4, -10] } };
 const LOCK = arg("lock", "");
 const ONLY = arg("only", "");
-const MAX_KB = 90;
 /** Eagle view: from the south and above, the whole floating island (wall, pagoda, palace, halls) with a little sky. */
-const POSE = (arg("pose", "") ? arg("pose").split(",").map(Number) : [0, 40, 56, 0, -5, 0]);
+const POSE_ARG = arg("pose", "") ? arg("pose").split(",").map(Number) : null;
 const LOOKS = [
   ["morning", "07:00"],
   ["day", "12:00"],
@@ -37,7 +38,7 @@ const LOOKS = [
 // Hide every HTML overlay: the 3D canvas is the only thing that stays.
 const HIDE = `*:not(canvas):not(:has(canvas)) { visibility: hidden !important; }
 canvas { visibility: visible !important; }
-nextjs-portal { display: none !important; }`;
+nextjs-portal, [data-hud], [data-minimap], .ph-minimap { display: none !important; }`;
 
 function loadDeps() {
   const roots = [];
@@ -97,25 +98,34 @@ await withLock(async () => {
   mkdirSync(OUT, { recursive: true });
   const browser = await launch(chromium);
   try {
-    for (const [name, time] of LOOKS) {
-      if (ONLY && ONLY !== name) continue;
-      const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
-      await page.goto(`${BASE}/town?flyin=0&debug&time=${time}`, { waitUntil: "load", timeout: 180000 });
-      await page.waitForFunction(() => window.__store?.getState?.().loaded === true && window.__world, null, { timeout: 180000 });
-      await page.waitForTimeout(2000); // the player rig mounts a moment after `loaded`
-      await page.addStyleTag({ content: HIDE });
-      await page.evaluate(([p]) => window.__world.cam({ pos: p.slice(0, 3), look: p.slice(3) }), [POSE]);
-      await page.waitForTimeout(7000); // ThemeDriver eases the shown time toward ?time=; wait for it + shadows
-      const png = await page.screenshot({ type: "png" });
-      let q = 82;
-      let buf;
-      do {
-        buf = await sharp(png).resize({ width: 960 }).webp({ quality: q, effort: 6 }).toBuffer();
-        q -= 6;
-      } while (buf.length > MAX_KB * 1024 && q > 30);
-      writeFileSync(path.join(OUT, `town-${name}.webp`), buf);
-      console.log(`town-${name}.webp  ${time}  ${(buf.length / 1024).toFixed(1)} KB`);
-      await page.close();
+    for (const [crop, shot] of Object.entries(SHOTS)) {
+      if (CROP && CROP !== crop) continue;
+      for (const [name, time] of LOOKS) {
+        if (ONLY && ONLY !== name) continue;
+        const page = await browser.newPage({ viewport: { width: shot.w, height: shot.h }, deviceScaleFactor: 1 });
+        await page.goto(`${BASE}/town?flyin=0&debug&time=${time}`, { waitUntil: "load", timeout: 180000 });
+        await page.waitForFunction(() => window.__store?.getState?.().loaded === true && window.__world, null, { timeout: 180000 });
+        await page.waitForTimeout(2000); // the player rig mounts a moment after `loaded`
+        await page.addStyleTag({ content: HIDE });
+        // hide the minimap (a second, small canvas) and park the avatar behind the pagoda so the picture is the town alone
+        await page.evaluate(() => {
+          const cs = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height);
+          cs.slice(1).forEach((c) => (c.style.display = 'none'));
+          document.querySelectorAll('[data-hud], [data-minimap]').forEach((e) => (e.style.display = 'none'));
+          window.__world.place?.(0, 120);
+        });
+        const pose = POSE_ARG ?? shot.pose;
+        await page.evaluate(([p]) => window.__world.cam({ pos: p.slice(0, 3), look: p.slice(3) }), [pose]);
+        await page.waitForTimeout(7000); // ThemeDriver eases the shown time toward ?time=; wait for it + shadows
+        const png = await page.screenshot({ type: "png" });
+        if (arg("png", "")) writeFileSync(path.join(OUT, `${name}-${crop}.png`), png);
+        const webp = await sharp(png).webp({ quality: 74, effort: 6 }).toBuffer();
+        const avif = await sharp(png).avif({ quality: 48, effort: 6 }).toBuffer();
+        writeFileSync(path.join(OUT, `${name}-${crop}.webp`), webp);
+        writeFileSync(path.join(OUT, `${name}-${crop}.avif`), avif);
+        console.log(`${name}-${crop}  ${time}  webp ${(webp.length / 1024).toFixed(0)} KB  avif ${(avif.length / 1024).toFixed(0)} KB`);
+        await page.close();
+      }
     }
   } finally {
     await browser.close();

@@ -38,6 +38,8 @@ import { useBagh } from "./baghchal/store";
 import Passport, { PassportButton, PassportPhoneButton } from "./passport/Passport";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
 import "./phone.css";
+import Onboarding from "./onboarding/Onboarding";
+import { useOnboarding } from "./onboarding/store";
 import { WheelCard, SkillFilterBar, WheelHint } from "./wheels/WheelUi";
 
 const RECRUITER_HREF = "/recruiter";
@@ -565,15 +567,16 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
   const cinema = useWorld((s) => !!s.cinema);
   const eagleMode = useWorld((s) => s.cameraMode === "eagle");
   const spin360 = useWorld((s) => s.cameraMode === "eagle" && s.eagleSpin);
+  const tourDue = useOnboarding((s) => s.active); // step39: the welcome replaces the one-off hints while it is due or running
   const baghOpen = useBagh((s) => s.phase !== "off"); // step36: the game owns the screen input: no joystick, action cluster or robot chat
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       {/* The world HUD steps aside while a project video is open: invisible (so out of the tab order
           and the accessibility tree) but still mounted, so focus can return to "Watch demo". */}
       <div className={cinema ? "invisible contents" : "contents"} aria-hidden={cinema || undefined}>
-      {!baghOpen && <Hint />}
+      {!baghOpen && !tourDue && <Hint />}
       <HallHint />
-      <CameraHint />
+      {!tourDue && <CameraHint />}
       <GharHint />
       <AboutLogic />
       <ContactLogic />
@@ -589,6 +592,7 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
       <Passport />
       <Spin360Hint />
       <Toast />
+      <Onboarding />
       {/* Bottom dock: zone card above the robot chat; on touch screens it sits above the joystick. */}
       <div data-hud="dock" className="ph-dock pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-4 pb-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <ZoneCard />
