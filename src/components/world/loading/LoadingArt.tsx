@@ -21,7 +21,7 @@ export function LoadingArt({ pct = null, fading = false }: { pct?: number | null
         <div className={s.flame} />
         <div className={s.bowl} />
       </div>
-      <p className={s.title}>{done ? WELCOME : "Building Bhaktapur…"}</p>
+      <p className={s.title}>{done ? WELCOME : "Building Yanish's portfolio…"}</p>
       <p className={s.step}>{done ? " " : stepAt(pct)}</p>
       <div
         className={`${s.track} ${pct === null ? s.indet : ""}`}

@@ -31,7 +31,7 @@ export const STEPS = [
   "🎏 Hanging the prayer flags…",
   "🪔 Lighting the lamps…",
 ] as const;
-export const WELCOME = "Welcome to Bhaktapur";
+export const WELCOME = "Welcome to Yanish's portfolio";
 
 export function stepAt(pct: number | null): string {
   if (pct === null) return STEPS[0];
