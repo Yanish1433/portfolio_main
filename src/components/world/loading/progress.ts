@@ -23,3 +23,21 @@ export const TIPS = [
 ];
 
 export const tipAt = (i: number): string => TIPS[((i % TIPS.length) + TIPS.length) % TIPS.length];
+
+/** The step line under the title, following the real progress (100 = the welcome line). */
+export const STEPS = [
+  "🧱 Laying the bricks…",
+  "🏯 Raising the pagodas…",
+  "🎏 Hanging the prayer flags…",
+  "🪔 Lighting the lamps…",
+] as const;
+export const WELCOME = "Welcome to Bhaktapur";
+
+export function stepAt(pct: number | null): string {
+  if (pct === null) return STEPS[0];
+  if (pct >= 100) return WELCOME;
+  return STEPS[Math.min(STEPS.length - 1, Math.max(0, Math.floor(pct / 25)))];
+}
+
+/** How many of the 8 ring dots are lit (one per passport place). */
+export const litDots = (pct: number | null): number => (pct === null ? 0 : Math.min(8, Math.max(0, Math.floor((pct / 100) * 8))));

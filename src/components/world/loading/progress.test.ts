@@ -29,3 +29,16 @@ test("tips wrap around", () => {
   assert.equal(tipAt(TIPS.length), TIPS[0]);
   assert.equal(tipAt(-1), TIPS[TIPS.length - 1]);
 });
+
+test("the step line follows the progress and ends with the welcome", async () => {
+  const { stepAt, STEPS, WELCOME, litDots } = await import("./progress");
+  assert.equal(stepAt(null), STEPS[0]);
+  assert.equal(stepAt(0), STEPS[0]);
+  assert.equal(stepAt(30), STEPS[1]);
+  assert.equal(stepAt(60), STEPS[2]);
+  assert.equal(stepAt(95), STEPS[3]);
+  assert.equal(stepAt(100), WELCOME);
+  assert.equal(litDots(null), 0);
+  assert.equal(litDots(50), 4);
+  assert.equal(litDots(100), 8);
+});
