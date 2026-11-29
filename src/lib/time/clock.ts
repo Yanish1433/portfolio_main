@@ -1,5 +1,5 @@
 // The one shared clock rule for pages without a 3D store: same order as store/world initialMinutes().
-//   ?time=HH:MM -> ?theme=day|night (12:00 / 22:00) -> saved "world-time" (minutes or "now"; legacy "world-theme") -> local time.
+//   ?time=HH:MM -> ?theme=day|night (12:00 / 22:00) -> saved "world-time" (minutes, or "now" = local time; legacy "world-theme") -> nothing saved = night (22:00).
 // The pre-paint script (timeScript.ts) is the same rule written as plain JS. A test keeps them equal.
 import { parseTime, themeAt, timeToLook, wrapMinutes } from "@/components/world/nepal/timeLook";
 import type { Theme } from "@/components/world/nepal/timeLook";
@@ -22,6 +22,7 @@ export function resolveMinutes(i: ClockInput): number {
   } else if (!s) {
     if (i.legacy === "day") return DAY_AT;
     if (i.legacy === "night") return NIGHT_AT;
+    return NIGHT_AT; // captain: a first visit starts the town at night (matches the night landing + recruiter)
   }
   return i.now;
 }

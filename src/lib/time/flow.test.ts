@@ -96,3 +96,10 @@ test("the look is continuous: no jump between adjacent minutes (incl. the midnig
     assert.ok(Math.abs(a.sunI - b.sunI) < 0.3);
   }
 });
+
+test("a first visit (nothing saved) starts the town at night; a saved 'now' keeps local time", async () => {
+  const { resolveMinutes, NIGHT_AT } = await import("./clock");
+  assert.equal(resolveMinutes({ now: 600 }), NIGHT_AT);
+  assert.equal(resolveMinutes({ saved: "now", now: 600 }), 600);
+  assert.equal(resolveMinutes({ saved: "480", now: 600 }), 480);
+});

@@ -79,9 +79,10 @@ export function initialMinutes(): number {
       const old = window.localStorage.getItem(THEME_KEY);
       if (old === "day") return DAY_AT;
       if (old === "night") return NIGHT_AT;
+      return NIGHT_AT; // captain: a first visit starts the town at night
     }
   } catch {
-    // storage blocked: fall through
+    return NIGHT_AT; // storage blocked: same first-visit default
   }
   return localMinutes();
 }
