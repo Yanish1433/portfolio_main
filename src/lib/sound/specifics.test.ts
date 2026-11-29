@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AHEAD, BEAT, DANCE_IDS, DURATION, STEP, createDanceScheduler, danceHits, type Hit } from "./dance";
+import { AHEAD, BEAT, DANCE_IDS, DURATION, HUMAN_T, STEP, createDanceScheduler, danceHits, type Hit } from "./dance";
 import { humRate, humLevel, revCrossed, revOf } from "./specifics";
 import { BUILDERS, LOOPS } from "./synth";
 import { REGISTRY, SOUNDS } from "./registry";
@@ -65,7 +65,7 @@ test("scheduler: beats land on the 100 bpm grid of the audio clock, impacts at a
   // every hit sits at offset + (a grid point or an impact)
   for (const p of h.played) {
     const t = p.at - offset;
-    const onGrid = Math.abs(t / STEP - Math.round(t / STEP)) < 1e-6;
+    const onGrid = Math.abs(t - Math.round(t / STEP) * STEP) <= HUMAN_T + 1e-6; // humanised: +-8 ms off the 16th grid
     assert.ok(onGrid || IMPACT_TIMES.some((m) => Math.abs(m - t) < 1e-6), `hit at dance t=${t}`);
   }
   for (const m of IMPACT_TIMES) {
@@ -152,7 +152,7 @@ test("humRate: wheel speed maps to 0..1, silent when still, reduced motion is lo
 // ---- 4. registry integrity (step29d ids)
 test("registry: the step29d sounds all exist with a builder, tiers 1-3 for the baja, gain <= 0.5", () => {
   const ids = [
-    "dhime.bass", "dhime.tak", "bhusya", "tah", "dance.ponga", "pot.hum", "pot.squish", "pot.spindown", "pot.roar", "pot.thock", "pot.tink", "pot.bell",
+    "dhime.bass", "dhime.tak", "dhime.roll", "bhusya", "bhusya.chhyap", "tah", "dance.ponga", "dance.muhali", "pot.hum", "pot.squish", "pot.spindown", "pot.roar", "pot.thock", "pot.tink", "pot.bell",
     "pot.clink", "fanfare", "wheel.whirr", "wheel.ting", "wheel.ring", "robot.boop", "pitter", "quill", "whoomph", "hawk",
   ];
   for (const id of ids) {

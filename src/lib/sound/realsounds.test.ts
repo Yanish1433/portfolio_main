@@ -66,6 +66,7 @@ test("levels: one-shots <= 0.18 except the accents, loops <= 0.3, steps under th
     "fanfare",
     "dhime.bass",
     "dhime.tak",
+    "dhime.roll", // step38: 0.3, a drum tap (accent)
     "bhusya",
   ]);
   for (const s of SOUNDS) {

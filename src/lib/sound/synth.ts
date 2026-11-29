@@ -1,5 +1,6 @@
 // Synth recipes: pure builders that schedule nodes into `out` and return the sound's length in seconds. Nothing runs at import.
 import { registerCtl } from "./loopctl";
+import { MUHALI_NOTES, MUHALI_SA } from "./danceScore";
 
 export interface Rig {
   ctx: BaseAudioContext;
@@ -561,32 +562,85 @@ const AMBIENT: Record<string, LoopBuilder> = {
 };
 Object.assign(LOOPS, AMBIENT);
 
+// ---- the Newari baja (step38): drum heads, cymbals, the dance bus
+/** One drum head: sines at 1 / 1.59 / 2.14 x f0 (inharmonic, each with its own decay) dropping in pitch fast, then a filtered-noise slap. */
+function membrane(r: Rig, f0: number, drop: number, dur: number, peak: number, slapHz: number, slap: number, slapDur: number, out: AudioNode = r.out, t = r.t) {
+  [[1, 1, 1], [1.59, 0.32, 0.55], [2.14, 0.18, 0.35]].forEach(([k, a, dk]) => {
+    const o = r.ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f0 * k * drop, t);
+    o.frequency.exponentialRampToValueAtTime(f0 * k, t + 0.035);
+    o.frequency.exponentialRampToValueAtTime(f0 * k * 0.93, t + dur * dk);
+    o.connect(env(r, out, t, peak * a, 0.002, dur * dk));
+    o.start(t);
+    o.stop(t + dur * dk + 0.03);
+  });
+  burst(r, t, slapHz, 1, slap * peak, slapDur, out);
+}
+/** A cymbal: detuned square partials through a high-pass (a high band-pass with the voice's own low-pass) + a noise tail. */
+function cymbal(r: Rig, freqs: number[], hp: number, dec: number, peak: number, tail: number) {
+  const g = env(r, filt(r, "highpass", hp, 0.7, r.out), r.t, peak, 0.003, dec);
+  freqs.forEach((f) => tone(r, "square", f * jit(0.012), r.t, dec, g));
+  burst(r, r.t, 7000, 0.6, peak * 0.7, tail);
+}
+/** A short room: decaying pink noise, 2 channels, generated once (<= 1.2 s). */
+export function makeIR(ctx: BaseAudioContext, pink: AudioBuffer, secs = 1.1): AudioBuffer {
+  const n = Math.floor(ctx.sampleRate * Math.min(secs, 1.2));
+  const ir = ctx.createBuffer(2, n, ctx.sampleRate);
+  const src = pink.getChannelData(0);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    const o = c * Math.floor(src.length / 2);
+    for (let i = 0; i < n; i++) d[i] = src[(o + i) % src.length] * Math.exp((-5.5 * i) / n) * Math.min(1, i / 300);
+  }
+  return ir;
+}
+/** The dance bus: dry + one shared convolver (wet 0.18) into `out`. */
+export function makeDanceBus(ctx: BaseAudioContext, pink: AudioBuffer, out: AudioNode): GainNode {
+  const bus = ctx.createGain();
+  bus.connect(out);
+  const cv = ctx.createConvolver();
+  cv.buffer = makeIR(ctx, pink);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.18;
+  bus.connect(cv).connect(wet).connect(out);
+  return bus;
+}
+
 // ---- step29d: Newari baja (dance), pottery, passport, wheels, robot, guestbook, lantern, eagle. All synth, 0 KB.
 const BAJA: Record<string, Builder> = {
-  // dhime: the big double-headed drum. "dhim" = deep head, "tak" = the sharp slap on the small head.
+  // dhime: the big two-headed drum. "dhin" = the big right head (deep, a pitch drop), "ta" = the sharp ringing slap of the small left head.
   "dhime.bass": (r) => {
-    tone(r, "sine", 128 * r.rate * jit(0.03), r.t, 0.4, env(r, r.out, r.t, 1, 0.004, 0.4), 60 * r.rate);
-    tone(r, "triangle", 250 * r.rate, r.t, 0.1, env(r, r.out, r.t, 0.3, 0.002, 0.1), 120);
-    burst(r, r.t, 240, 0.8, 0.4, 0.05);
+    membrane(r, 96 * jit(0.03), 1.45, 0.46, 1, 520, 0.4, 0.035);
+    burst(r, r.t, 190, 7, 0.28, 0.08); // the body of the shell
     return 0.5;
   },
   "dhime.tak": (r) => {
-    burst(r, r.t, 2700 * jit(0.05), 1.2, 0.9, 0.05);
-    tone(r, "sine", 540 * r.rate, r.t, 0.09, env(r, r.out, r.t, 0.5, 0.002, 0.09), 380);
-    return 0.15;
+    membrane(r, 330 * jit(0.04), 1.12, 0.17, 0.85, 3200 * jit(0.05), 0.8, 0.03);
+    burst(r, r.t + 0.004, 1800, 10, 0.22, 0.13); // the ring of the rim
+    return 0.2;
   },
-  // bhusya: big clashing cymbals, a bright crash with a long shimmer
+  // "ti-ri" of the tirikita roll: a light bass tap, then a slap 70 ms later
+  "dhime.roll": (r) => {
+    membrane(r, 120 * jit(0.04), 1.25, 0.14, 0.8, 600, 0.15, 0.02);
+    membrane(r, 340 * jit(0.04), 1.1, 0.1, 0.85, 3000, 0.6, 0.02, r.out, r.t + 0.07);
+    return 0.22;
+  },
+  // bhusya: the big cymbal pair. Open = many detuned partials + a long noise tail; chhyap = the same clasped shut (short).
   bhusya: (r) => {
-    const g = env(r, filt(r, "highpass", 2600, 0.7, r.out), r.t, 0.9, 0.003, 1.3);
-    [3100, 4350, 5480, 6870, 8120].forEach((f) => tone(r, "square", f * r.rate * jit(0.01), r.t, 1.3, g));
-    burst(r, r.t, 7000, 0.6, 0.7, 0.9);
-    return 1.5;
+    cymbal(r, [2650, 3100, 3750, 4350, 5480, 6870, 8120], 2400, 1.2, 0.24, 1.15);
+    return 1.4;
   },
-  // tah: small cymbal tick
+  "bhusya.chhyap": (r) => {
+    cymbal(r, [3100, 4350, 5480, 6870], 3000, 0.1, 0.55, 0.12);
+    return 0.22;
+  },
+  // tah (jhyali): the small ringing cymbals
   tah: (r) => {
-    burst(r, r.t, 6500 * jit(0.05), 2, 0.7, 0.04);
-    tone(r, "sine", 3400 * r.rate, r.t, 0.03, env(r, r.out, r.t, 0.3, 0.002, 0.03));
-    return 0.1;
+    const g = env(r, filt(r, "highpass", 3000, 0.7, r.out), r.t, 0.5, 0.002, 0.3);
+    [4300, 5700, 7100].forEach((f) => tone(r, "sine", f * jit(0.02), r.t, 0.3, g));
+    burst(r, r.t, 8000 * jit(0.04), 1.5, 0.5, 0.03);
+    return 0.33;
   },
   // ---- pottery
   "pot.spindown": (r) => {
@@ -734,14 +788,58 @@ const SPECIFIC_LOOPS: Record<string, LoopBuilder> = {
         m.rate(0.4 + 1.9 * k);
       };
     }),
-  // ponga: a low brassy horn drone that swells slowly under the dance
+  // ponga: a low brassy horn drone: a bright swell that opens up under the climax (10-12 s) and settles
   "dance.ponga": (r) => {
     const s: Stops = [];
     const swell = r.ctx.createGain();
-    swell.gain.value = 0.7;
-    swell.connect(filt(r, "lowpass", 420, 1.4, r.out));
-    [98, 98.8, 147].forEach((f) => osc(r, "sawtooth", f * r.rate, swell, s));
-    lfo(r, 0.2, 0.3, swell.gain, s);
+    swell.gain.setValueAtTime(0.35, r.t);
+    swell.gain.linearRampToValueAtTime(1, r.t + 10.5);
+    swell.gain.linearRampToValueAtTime(0.7, r.t + 14);
+    const lp = filt(r, "lowpass", 300, 1.4, r.out);
+    lp.frequency.setValueAtTime(300, r.t);
+    lp.frequency.linearRampToValueAtTime(700, r.t + 10.5);
+    swell.connect(lp);
+    [98, 98.8, 147, 196.6].forEach((f) => osc(r, "sawtooth", f * r.rate, swell, s));
+    lfo(r, 0.2, 0.12, swell.gain, s);
+    return stopAll(s);
+  },
+  // muhali: the Newari shawm, ONE legato voice: two detuned saws -> three formant band-passes (700 / 1200 / 2600 Hz) + vibrato +
+  // breath noise. Its notes (a Bhairav-like phrase, danceScore.ts) are scheduled from r.t = dance second 0.
+  "dance.muhali": (r) => {
+    const s: Stops = [];
+    const amp = r.ctx.createGain();
+    amp.gain.setValueAtTime(0, r.t);
+    amp.connect(r.out);
+    const src = r.ctx.createGain();
+    src.gain.value = 0.5;
+    [[700, 5, 1], [1200, 6, 0.7], [2600, 8, 0.4]].forEach(([f, q, g]) => {
+      const v = r.ctx.createGain();
+      v.gain.value = g * 4;
+      v.connect(amp);
+      src.connect(filt(r, "bandpass", f, q, v));
+    });
+    const first = MUHALI_SA * Math.pow(2, MUHALI_NOTES[0].semi / 12) * r.rate;
+    const oscs = [1, 1.004].map((k) => {
+      const o = osc(r, "sawtooth", first * k, src, s);
+      lfo(r, 5.4, 3.5, o.frequency, s);
+      return o;
+    });
+    const bg = r.ctx.createGain();
+    bg.gain.value = 0.1;
+    bg.connect(amp);
+    const breath = filt(r, "bandpass", 2400, 0.7, bg);
+    bufSrc(r, r.pink, breath, s);
+    MUHALI_NOTES.forEach((n, i) => {
+      const t = r.t + n.t;
+      const f = MUHALI_SA * Math.pow(2, n.semi / 12) * r.rate;
+      oscs.forEach((o, k) => o.frequency.setTargetAtTime(f * (k ? 1.004 : 1), t, 0.025));
+      const lv = 0.7 + 0.3 * Math.min(1, (n.t - 4.8) / 8);
+      amp.gain.setTargetAtTime(lv, t, 0.04);
+      const next = MUHALI_NOTES[i + 1];
+      const end = t + n.dur;
+      if (!next || next.t - (n.t + n.dur) > 0.05) amp.gain.setTargetAtTime(0, end - 0.03, 0.06); // a rest / the end: breathe out
+      else amp.gain.setTargetAtTime(lv * 0.72, end - 0.07, 0.02); // legato: a small dip, the next note re-attacks
+    });
     return stopAll(s);
   },
 };

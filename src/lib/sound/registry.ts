@@ -9,7 +9,7 @@ export interface SoundDef {
   cooldownMs: number;
   /** Base level (pre-bus); nothing above 0.5. */
   gain: number;
-  bus: "fx" | "amb";
+  bus: "fx" | "amb" | "dance"; // "dance" = fx + one shared short room (the Newari baja)
   /** Sounds of one group share a cooldown (e.g. paper.open + book.open never double up). */
   group?: string;
   /** Optional real recordings under /audio/ (random pick); the synth builder is the fallback. */
@@ -131,10 +131,12 @@ export const SOUNDS: SoundDef[] = [
   loopDef("amb.pond", 0.09),
   loopDef("amb.market", 0.05),
   // ---- step29d: Newari baja (dance), pottery, passport, wheels, robot, guestbook, lantern, eagle
-  d("dhime.bass", 2, 0.45, 0),
-  d("dhime.tak", 2, 0.4, 0),
-  d("bhusya", 2, 0.3, 0),
-  d("tah", 1, 0.18, 0),
+  d("dhime.bass", 2, 0.45, 0, { bus: "dance" }),
+  d("dhime.tak", 2, 0.4, 0, { bus: "dance" }),
+  d("dhime.roll", 2, 0.3, 0, { bus: "dance" }), // step38: the tirikita roll tap
+  d("bhusya", 2, 0.3, 0, { bus: "dance" }),
+  d("bhusya.chhyap", 1, 0.18, 0, { bus: "dance" }), // step38: the closed cymbal clap
+  d("tah", 1, 0.18, 0, { bus: "dance" }),
   d("pot.spindown", 1, 0.18, 500),
   d("pot.roar", 2, 0.18, 1000),
   d("pot.thock", 2, 0.18, 300),
@@ -157,7 +159,15 @@ export const SOUNDS: SoundDef[] = [
     tier: 1,
     gain: 0.05,
     cooldownMs: 0,
-    bus: "fx",
+    bus: "dance",
+  },
+  {
+    id: "dance.muhali", // step38: the Newari shawm, one legato voice
+    kind: "loop",
+    tier: 1,
+    gain: 0.12,
+    cooldownMs: 0,
+    bus: "dance",
   },
   {
     id: "pot.hum",

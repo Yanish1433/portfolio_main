@@ -5,7 +5,7 @@ import { bufferFor, pickVariant, preload } from "./files";
 import { MODE_GAIN, modeStore } from "./mode";
 import { LOOP_CAP, REGISTRY, VOICE_CAP, type SoundDef } from "./registry";
 import { cooldownOk, distanceGain, panFor, voiceSlot } from "./spatial";
-import { BUILDERS, LOOPS, makeNoise, type Rig } from "./synth";
+import { BUILDERS, LOOPS, makeDanceBus, makeNoise, type Rig } from "./synth";
 
 export interface PlayOpts {
   /** world position (x, z) of the source: distance gain + stereo pan from the listener */
@@ -33,6 +33,7 @@ let ctx: AudioContext | null = null;
 let master: GainNode;
 let fx: GainNode;
 let amb: GainNode;
+let dance: GainNode | null = null; // the dance bus (fx + one shared convolver), built on the first dance sound
 let white: AudioBuffer;
 let pink: AudioBuffer;
 let duckTimer = 0;
@@ -47,6 +48,8 @@ export function setListener(x: number, z: number, yaw: number) {
   listener.z = z;
   listener.yaw = yaw;
 }
+
+const busFor = (c: AudioContext, b: SoundDef["bus"]): AudioNode => (b === "amb" ? amb : b === "dance" ? (dance ??= makeDanceBus(c, pink, fx)) : fx);
 
 const rig = (c: AudioContext, out: AudioNode, t: number, rate: number): Rig => ({ ctx: c, out, t, rate, white, pink });
 
@@ -66,9 +69,9 @@ function chain(c: AudioContext, def: SoundDef, o: PlayOpts): { head: GainNode; l
     const p = c.createStereoPanner();
     p.pan.value = pan;
     head.connect(p);
-    p.connect(def.bus === "amb" ? amb : fx);
+    p.connect(busFor(c, def.bus));
     nodes.push(p);
-  } else head.connect(def.bus === "amb" ? amb : fx);
+  } else head.connect(busFor(c, def.bus));
   return {
     head,
     level,
@@ -177,7 +180,7 @@ export function loop(id: string, o: LoopOpts = {}): (fadeOut?: number) => void {
   const t = c.currentTime;
   ch.head.gain.setValueAtTime(0, t);
   ch.head.gain.linearRampToValueAtTime(ch.level, t + (o.fadeIn ?? 1));
-  const stopSources = build(rig(c, ch.head, t, o.rate ?? 1));
+  const stopSources = build(rig(c, ch.head, o.at ?? t, o.rate ?? 1)); // `at`: the audio time the loop's own score counts from
   let done = false;
   return (fadeOut = 1) => {
     if (done) return;
