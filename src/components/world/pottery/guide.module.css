@@ -1,0 +1,13 @@
+.hand { display: block; position: relative; height: 38px; width: 100%; overflow: hidden; font-size: 28px; line-height: 38px; text-align: center; }
+.finger { display: inline-block; transform-origin: 50% 80%; }
+.right { animation: swipeR 1.5s ease-in-out infinite; }
+.left { animation: swipeL 1.5s ease-in-out infinite; }
+.up { animation: swipeU 1.5s ease-in-out infinite; }
+.fire { animation: flick 1.2s ease-in-out infinite; }
+.trail { position: absolute; left: 50%; top: 50%; width: 70px; height: 3px; margin: -1px 0 0 -35px; border-radius: 2px; background: linear-gradient(90deg, transparent, #f3c64a, transparent); opacity: 0.7; }
+.trailUp { width: 3px; height: 34px; margin: -17px 0 0 -1px; background: linear-gradient(0deg, transparent, #f3c64a, transparent); }
+@keyframes swipeR { 0% { transform: translateX(-30px); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(30px); opacity: 0; } }
+@keyframes swipeL { 0% { transform: translateX(30px); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(-30px); opacity: 0; } }
+@keyframes swipeU { 0% { transform: translateY(14px); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+@keyframes flick { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+.small { margin: 0; font-size: 11px; opacity: 0.7; }

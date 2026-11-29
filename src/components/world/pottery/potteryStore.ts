@@ -24,6 +24,9 @@ type PotteryUi = {
   set: (p: Partial<Omit<PotteryUi, "set">>) => void;
 };
 
+/** step45: the shaping guide is on screen (the HUD hides its own instruction lines meanwhile). */
+export const usePotteryGuide = create<{ showing: boolean }>(() => ({ showing: false }));
+
 export const usePottery = create<PotteryUi>((set) => ({
   phase: "off",
   save: emptySave(),
@@ -39,4 +42,6 @@ export const potteryCtl = {
   place: null as null | (() => void),
   exit: null as null | (() => void),
   openProject: null as null | ((id: string) => void),
+  /** The live target shape (mean radius + height), for the shaping guide. */
+  shape: null as null | (() => { r: number[]; h: number }),
 };

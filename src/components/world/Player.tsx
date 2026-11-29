@@ -8,6 +8,8 @@ import * as THREE from "three";
 import Avatar from "./Avatar";
 import { blockedAt, findPath, resolveMove } from "./nav";
 import { joySpeed } from "./touchControls";
+import { potteryCam, potteryCamBusy } from "./pottery/potteryCam";
+import { WHEEL } from "./pottery/layout";
 import { avatarMotion, camRig, joystick, navPath, playerPos, pointerClaim, RUN_SPEED, WALK_SPEED, worldControl } from "./input";
 import { SPAWN, zones } from "./zones";
 import { STANDS } from "./halls/layout";
@@ -42,6 +44,8 @@ import {
   blendPose,
   pickShoulder,
   shoulderPose,
+  POTTERY_CLOSE,
+  potteryClosePose,
   shouldFlyIn,
   updateFrame,
   type Ring,
@@ -383,7 +387,7 @@ export default function Player({ characters, reducedMotion }: { characters: Char
         if (d.pinch !== 1) st.eagle.distT = clampEagleDist(st.eagle.distT / d.pinch);
         return;
       }
-      if (movementLocked(useWorld.getState())) return;
+      if (movementLocked(useWorld.getState()) || potteryCamBusy()) return; // step45: the pottery close-up owns the camera
       if (d.dx || d.dy) {
         const o = orbitBy(st.yawTarget, st.pitchTarget, d.dx, d.dy);
         st.yawTarget = o.yaw;
@@ -429,6 +433,7 @@ export default function Player({ characters, reducedMotion }: { characters: Char
         st.eagle.distT = clampEagleDist(st.eagle.distT + e.deltaY * WHEEL_ZOOM * 3);
         return;
       }
+      if (potteryCamBusy()) return;
       st.zoomTarget = clampDist(st.zoomTarget + e.deltaY * WHEEL_ZOOM);
       manual();
     };
@@ -713,7 +718,7 @@ export default function Player({ characters, reducedMotion }: { characters: Char
     }
 
     // Camera keys (Z / C turn, + / - zoom) while the world has the keyboard.
-    if (!locked && !world.pickerOpen && camKeys.current.size) {
+    if (!locked && !world.pickerOpen && camKeys.current.size && !potteryCamBusy()) {
       const h = camKeys.current;
       const turn = (h.has("KeyC") ? 1 : 0) - (h.has("KeyZ") ? 1 : 0);
       const zoomIn = (h.has("Equal") || h.has("NumpadAdd") ? 1 : 0) - (h.has("Minus") || h.has("NumpadSubtract") ? 1 : 0);
@@ -792,6 +797,29 @@ export default function Player({ characters, reducedMotion }: { characters: Char
           camRig.look.y = mixed.look[1];
           camRig.look.z = mixed.look[2];
         }
+      }
+    }
+    // Pottery close-up (step45): "Make a pot" eases the camera onto the wheel head + clay (a pure pose, blended like the shoulder view).
+    {
+      const pc = potteryCam;
+      const want = world.cameraMode === "follow" && pc.want ? 1 : 0;
+      if (pc.k !== want) pc.k = reducedMotion ? want : Math.abs(want - pc.k) < 0.002 ? want : Math.max(0, Math.min(1, pc.k + Math.sign(want - pc.k) * (dt / POTTERY_CLOSE.secs)));
+      if (pc.k > 0) {
+        const cam = camera as THREE.PerspectiveCamera;
+        const size = state.size;
+        const phone = size.width <= 700 || size.height <= 500;
+        if (pc.guide) pc.gm = pc.guide;
+        const gm = pc.gm;
+        pc.gk = reducedMotion ? (pc.guide ? 1 : 0) : pc.gk + ((pc.guide ? 1 : 0) - pc.gk) * (1 - Math.exp(-dt * 5));
+        const to = potteryClosePose({ x: WHEEL.x, z: WHEEL.z, baseY: WHEEL.headY }, { fovDeg: cam.fov, aspect: size.width / Math.max(1, size.height), vh: size.height, hudPx: pc.hudPx, phone, topExtraPx: gm === "top" ? 150 * pc.gk : 0, shiftXFrac: gm === "side" ? 0.28 * pc.gk : 0 });
+        const e = pc.k * pc.k * (3 - 2 * pc.k); // smoothstep = ease-in-out
+        const mixed = blendPose({ pos: [camRig.pos.x, camRig.pos.y, camRig.pos.z], look: [camRig.look.x, camRig.look.y, camRig.look.z] }, to, e);
+        camRig.pos.x = mixed.pos[0];
+        camRig.pos.y = mixed.pos[1];
+        camRig.pos.z = mixed.pos[2];
+        camRig.look.x = mixed.look[0];
+        camRig.look.y = mixed.look[1];
+        camRig.look.z = mixed.look[2];
       }
     }
     // First visit: start the fly-in once the world has loaded.

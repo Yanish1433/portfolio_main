@@ -22,6 +22,8 @@ import { coolAmounts, glazeFor } from "./glaze";
 import { allCollected, pickSkill, uniqueSkills } from "./skillPick";
 import { addPot, SHELF_MAX, storeSave, type PotterySave } from "./save";
 import { potteryCtl, usePottery, type PotResult } from "./potteryStore";
+import { potteryCam } from "./potteryCam";
+import { POTTERY_CLOSE } from "../cameraRig";
 import type { Rig } from "./rig";
 
 const ALL_SKILLS = uniqueSkills(profile.skills.flatMap((g) => g.skills.map((s) => s.name)));
@@ -39,6 +41,10 @@ const smooth01 = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+
+/** Rim points of the biggest pot (a cylinder H_MAX x R_MAX on the wheel head): the box the guide card keeps clear. */
+const BOX: [number, number, number][] = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8), i % 2 ? 1 : 0, Math.sin((i * Math.PI) / 8)] as [number, number, number]).flatMap(([x, , z]) => [[x, 0, z], [x, 1, z]] as [number, number, number][]);
+const pv = new THREE.Vector3();
 
 type Phase = "shape" | "firing" | "cooling" | "placing";
 
@@ -79,6 +85,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       fromYaw: 0,
       confettiAt: -1,
       master: false,
+      rectT: 0,
     }))(),
   );
 
@@ -303,6 +310,7 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       };
     }
 
+    potteryCtl.shape = () => g.target;
     potteryCtl.fire = api.fire;
     potteryCtl.place = api.place;
     potteryCtl.exit = api.exit;
@@ -317,7 +325,9 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
       window.removeEventListener("pointercancel", up);
       window.removeEventListener("keydown", key);
       rig.onDown = null;
-      potteryCtl.fire = potteryCtl.place = potteryCtl.exit = potteryCtl.openProject = null;
+      potteryCtl.fire = potteryCtl.place = potteryCtl.exit = potteryCtl.openProject = potteryCtl.shape = null;
+      potteryCam.want = false;
+      potteryCam.rect = null;
       api.commit(); // a pot that was fired but not shelved is never lost
       potteryLeave();
       rig.clay.visible = false;
@@ -338,6 +348,23 @@ export default function PotteryGame({ rig, reducedMotion }: { rig: Rig; reducedM
     u.uTime.value = state.clock.elapsedTime;
     const cam = state.camera as THREE.PerspectiveCamera;
     rig.pointsMat.uniforms.uPx.value = (state.size.height * state.viewport.dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360));
+
+    // step45: the close-up is wanted while shaping / firing; it eases out when the result card shows (so the pot's flight to the shelf is seen)
+    potteryCam.want = g.phase === "shape" || g.phase === "firing" || (g.phase === "cooling" && usePottery.getState().phase === "firing");
+    g.rectT -= dt;
+    if (potteryCam.want && g.rectT <= 0) {
+      g.rectT = 0.12;
+      // the framed box (fixed size) projected with the camera: where the guide card must not go
+      const el = state.gl.domElement.getBoundingClientRect();
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [dx, dy, dz] of BOX) {
+        pv.set(WHEEL.x + dx * POTTERY_CLOSE.boxR, WHEEL.headY + dy * POTTERY_CLOSE.boxH, WHEEL.z + dz * POTTERY_CLOSE.boxR).project(cam);
+        const px = el.left + ((pv.x + 1) / 2) * el.width;
+        const py = el.top + ((1 - pv.y) / 2) * el.height;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      potteryCam.rect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
 
     // wheel: angular momentum (spins up while shaping, coasts down when fired)
     const omegaT = g.phase === "shape" ? (reducedMotion ? 1.2 : OMEGA) : 0;

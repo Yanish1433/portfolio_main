@@ -2,7 +2,9 @@
 
 // The game's on-screen controls (book-kit look): shaping hints + "Fire it!", the firing line, and the result card.
 import { btnClass, cardClass, LINK_ARROW, pillClass } from "@/components/book";
-import { potteryCtl, usePottery } from "./potteryStore";
+import { useEffect, useRef } from "react";
+import { potteryCtl, usePottery, usePotteryGuide } from "./potteryStore";
+import { potteryCam } from "./potteryCam";
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -10,18 +12,36 @@ export default function PotteryHud() {
   const phase = usePottery((s) => s.phase);
   const result = usePottery((s) => s.result);
   const band = usePottery((s) => s.band);
+  const guide = usePotteryGuide((s) => s.showing);
+  const card = useRef<HTMLDivElement>(null);
+  // step45: how tall the HUD card is (from the screen bottom): phones frame the clay above it
+  useEffect(() => {
+    const el = card.current;
+    const measure = () => {
+      potteryCam.hudPx = el ? Math.max(0, window.innerHeight - el.getBoundingClientRect().top) : 0;
+    };
+    measure();
+    const ro = el && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (el) ro?.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+      potteryCam.hudPx = 0;
+    };
+  }, [phase, guide]);
 
   return (
     <div className="pointer-events-none flex w-full justify-center" onPointerDown={stop} onPointerUp={stop} onClick={stop}>
       {phase === "shape" && (
-        <div className={cardClass("pointer-events-auto w-full max-w-md !p-3 text-center")} role="group" aria-label="Pottery wheel">
-          <p className="text-sm font-semibold">Shape your pot 🏺</p>
-          <p className="mt-1 text-xs opacity-80">
+        <div ref={card} data-hud="pottery-hud" className={cardClass("pointer-events-auto w-full max-w-md !p-3 text-center")} role="group" aria-label="Pottery wheel">
+          <p className="text-sm font-semibold [@media(max-height:500px)]:hidden">Shape your pot 🏺</p>
+          {!guide && <p className="mt-1 text-xs opacity-80">
             {band === null ? "Drag the clay: right = wider, left = narrower, up = taller." : `Height band ${band + 1} of 12 selected. ← → wider / narrower · Shift+↑↓ taller / shorter.`}
-          </p>
-          <p className="mt-0.5 hidden text-[11px] opacity-60 sm:block">Keys: ↑ ↓ pick a height · ← → shape it · Enter fires · Esc leaves</p>
+          </p>}
+          {!guide && <p className="mt-0.5 hidden text-[11px] opacity-60 sm:block">Keys: ↑ ↓ pick a height · ← → shape it · Enter fires · Esc leaves</p>}
           <div className="mt-2 flex justify-center gap-2">
-            <button type="button" className={btnClass(true)} onClick={() => potteryCtl.fire?.()}>
+            <button type="button" data-tour="pot-fire" className={btnClass(true)} onClick={() => potteryCtl.fire?.()}>
               Fire it! 🔥
             </button>
             <button type="button" className={btnClass(false)} onClick={() => potteryCtl.exit?.()}>

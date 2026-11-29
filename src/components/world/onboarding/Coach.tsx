@@ -2,7 +2,7 @@
 
 // step42: one coach mark = (optional cut-out scrim) + gold ring + bouncing arrow + a card, placed by the pure placeCard().
 // Used by the town tutorial, the Help panel's "Show me", and (paper variant) the recruiter book.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { phoneRects, type Rect } from "../touchControls";
 import { holeRect, isPhoneLayout, placeCard, ringMode, type Side } from "./rules";
 import { useOnboarding } from "./store";
@@ -89,6 +89,10 @@ export interface CoachProps {
   /** "2/4" */
   progress?: string;
   sparkle?: boolean;
+  /** An icon / animation shown above the title (the pottery guide's hand). */
+  visual?: ReactNode;
+  /** Card width override (px), e.g. a narrow card on a short landscape screen. */
+  width?: number;
   buttons: CoachButton[];
   /** The visitor pressed the real target. */
   onPress?: () => void;
@@ -99,7 +103,7 @@ export interface CoachProps {
 const DEFAULT_AVOID = ['[data-hud]:not([data-hud="onboarding"])'];
 const ARROW: Record<Exclude<Side, "free">, string> = { below: "▲", above: "▼", right: "◀", left: "▶" };
 
-export function Coach({ targets, scrim, variant = "wood", label, title, text, progress, sparkle, buttons, onPress, avoid = DEFAULT_AVOID }: CoachProps) {
+export function Coach({ targets, scrim, variant = "wood", label, title, text, progress, sparkle, visual, width, buttons, onPress, avoid = DEFAULT_AVOID }: CoachProps) {
   const view = useView();
   const card = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -165,7 +169,7 @@ export function Coach({ targets, scrim, variant = "wood", label, title, text, pr
 
   if (!view) return null;
   const phone = isPhoneLayout(view.vw, view.vh, view.coarse);
-  const w = phone && view.vh > 500 ? view.vw - 24 : Math.min(380, view.vw - 24);
+  const w = width ? Math.min(width, view.vw - 24) : phone && view.vh > 500 ? view.vw - 24 : Math.min(380, view.vw - 24);
   const maxH = Math.round(view.vh * 0.6);
   const cw = size.w || w;
   const ch = Math.min(size.h || 160, maxH);
@@ -219,6 +223,7 @@ export function Coach({ targets, scrim, variant = "wood", label, title, text, pr
             ))}
           </span>
         )}
+        {visual}
         {title && <p className={c.title}>{title}</p>}
         <p className={c.text} aria-live="polite">
           {body}

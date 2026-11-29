@@ -683,3 +683,56 @@ export function reduceCamMode(s: CamModeState, a: CamAction): CamModeState {
       return s;
   }
 }
+
+// --- Pottery close-up (step45) ---------------------------------------------------------------------------------
+// While the pottery game is open the camera eases (blendPose, like the shoulder stand) to a close view of the wheel head + clay only.
+// A zone preset can't do it (presets orbit the AVATAR and stay >= ZOOM_MIN), so this is a pure pose fn that Player.tsx blends over the follow pose.
+export const POTTERY_CLOSE = {
+  /** Same south-east 3/4 as the corner preset, so the avatar (west of the wheel) stays out of frame. */
+  yaw: 1.0,
+  pitch: 30 * DEG,
+  /** The framed box = the biggest pot (H_MAX x R_MAX), a FIXED size (not the live clay) so the camera never breathes while shaping. A fresh lump then fills about half the screen height. */
+  boxH: 0.85,
+  boxR: 0.44,
+  /** Share of the viewport height the box fills on a desktop / of the free band above the HUD on a phone. */
+  deskFill: 0.86,
+  phoneFill: 0.92,
+  /** Top strip (px) a phone keeps clear (menu + minimap row). */
+  topPx: 84,
+  minDist: 1.4,
+  /** Ease time in / out (s). */
+  secs: 0.8,
+};
+
+/**
+ * Close-up pose for a clay standing on the wheel head at `clay` (x, z, baseY). `phone` frames the clay inside the band
+ * above the HUD card (`hudPx` tall, measured from the bottom of the screen). Returns the pose and the camera distance.
+ */
+export function potteryClosePose(
+  clay: { x: number; z: number; baseY: number },
+  opts: { fovDeg?: number; aspect?: number; vh?: number; hudPx?: number; phone?: boolean; /** extra px kept clear at the top (the guide card above the clay) */ topExtraPx?: number; /** 0..1: slide the clay towards the right of the screen by this share of its width (landscape: the guide card sits left) */ shiftXFrac?: number } = {},
+): Pose & { dist: number; shiftY: number } {
+  const C = POTTERY_CLOSE;
+  const fov = opts.fovDeg ?? CAM_FOV;
+  const aspect = Math.max(0.1, opts.aspect ?? 16 / 9);
+  const vh = Math.max(1, opts.vh ?? 900);
+  const hudPx = Math.max(0, opts.hudPx ?? 0);
+  const halfV = Math.tan((fov * DEG) / 2);
+  const halfH = halfV * aspect;
+  const phone = !!opts.phone;
+  const topPx = (vh <= 500 ? 56 : C.topPx) + Math.max(0, opts.topExtraPx ?? 0); // a short landscape phone has only the thin menu row up top
+  const free = phone ? Math.max(vh * 0.3, vh - hudPx - topPx) : vh;
+  const fill = phone ? (C.phoneFill * free) / vh : C.deskFill;
+  const hv = C.boxH * Math.cos(C.pitch) + 2 * C.boxR * Math.sin(C.pitch); // projected height of the tallest, widest pot (far rim of the top to near rim of the base)
+  const fitV = hv / (2 * halfV * fill);
+  const fitH = (2 * C.boxR) / (2 * halfH * (phone ? 0.9 : 0.7));
+  const dist = Math.max(C.minDist, fitV, fitH);
+  // phones: centre the clay in the free band (the look point drops below the clay centre by half the HUD-vs-top difference)
+  const offPx = phone ? (hudPx - topPx) / 2 : 0;
+  const shiftY = ((offPx / vh) * 2 * halfV * dist) / Math.cos(C.pitch);
+  const sx = (Math.max(0, opts.shiftXFrac ?? 0) * 2 * halfH * dist); // world metres to slide the look point LEFT of the clay, so the clay sits right of centre
+  const look: [number, number, number] = [clay.x - Math.cos(C.yaw) * sx, clay.baseY + C.boxH / 2 - shiftY, clay.z + Math.sin(C.yaw) * sx];
+  const flat = Math.cos(C.pitch) * dist;
+  const pos: [number, number, number] = [look[0] + Math.sin(C.yaw) * flat, look[1] + Math.sin(C.pitch) * dist, look[2] + Math.cos(C.yaw) * flat];
+  return { pos, look, dist, shiftY };
+}

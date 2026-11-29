@@ -275,10 +275,11 @@ function Hint() {
   const moved = useWorld((s) => s.moved);
   const loaded = useWorld((s) => s.loaded);
   const gharHint = useWorld((s) => s.gharHint);
+  const potting = useWorld((s) => s.activeZone === "pottery" && s.panelOpen); // step45: the pottery guide card sits up here
   return (
     <div
       className={`pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4 transition-opacity duration-500 sm:top-4 ${
-        loaded && !moved && !gharHint ? "opacity-100" : "opacity-0"
+        loaded && !moved && !gharHint && !potting ? "opacity-100" : "opacity-0"
       }`}
     >
       <p className="rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-sm text-[#fbe9b7] shadow">

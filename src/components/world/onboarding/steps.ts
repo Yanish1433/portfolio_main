@@ -1,5 +1,6 @@
 // step42: the town tutorial (Help first + 4 steps) and the Help panel's rows. English only. Every step has desktop AND phone copy.
 import { PLACE_IDS } from "../passport/logic";
+import { clearGuideFlag } from "../pottery/guideRules";
 
 export const REPLAY_EVENT = "onboarding:replay";
 
@@ -88,6 +89,8 @@ export interface Feature {
   target: string[];
   /** Hide the row when none of the targets exists on this device (e.g. notes when the guestbook is off). */
   needsTarget?: boolean;
+  /** Runs when the visitor presses Show me (the pottery row clears its first-time guide flag). */
+  onShow?: () => void;
 }
 
 export const FEATURES: Feature[] = [
@@ -105,6 +108,15 @@ export const FEATURES: Feature[] = [
   { id: "tour", icon: "🧭", name: "Quick tour (about a minute)", desktop: "Lakhey walks you past every place.", phone: "Lakhey walks you past every place.", target: ['[data-tour="quicktour"]'] },
   { id: "time", icon: "🌙", name: "Change the time", desktop: "Slide the clock to see day, dusk and night.", phone: "Slide the clock to see day, dusk and night.", target: ['[data-tour="time"]'] },
   { id: "map", icon: "🗺", name: "Map (M)", desktop: "The map shows where you are and every place.", phone: "The map shows where you are and every place.", target: ['[data-tour="map-phone"]', '[data-tour="map"]'] },
+  {
+    id: "pottery",
+    icon: "🏺",
+    name: "Make a pot",
+    desktop: "Walk to the potter's corner (use Go to…) and press Make a pot. The shaping guide shows again.",
+    phone: "Walk to the potter's corner (use Go to…) and tap Make a pot. The shaping guide shows again.",
+    target: GO,
+    onShow: clearGuideFlag,
+  },
   { id: "goto", icon: "👣", name: "Go to…", desktop: "Pick a place and the golden footprints lead you there.", phone: "Pick a place and the golden footprints lead you there.", target: GO },
   { id: "passport", icon: "📖", name: "Passport", desktop: `Your stamp book: ${N} places, ${N} stamps.`, phone: `Your stamp book: ${N} places, ${N} stamps.`, target: PASSPORT },
 ];

@@ -85,7 +85,10 @@ function Panel() {
               <span className={c.name}>{f.name}</span>
               <span className={c.desc}>{view.coarse ? f.phone : f.desktop}</span>
             </span>
-            <button type="button" className={`${c.btn} ${c.primary}`} onClick={() => useHelp.setState({ open: false, coach: f.id })}>
+            <button type="button" className={`${c.btn} ${c.primary}`} onClick={() => {
+                f.onShow?.();
+                useHelp.setState({ open: false, coach: f.id });
+              }}>
               Show me
             </button>
           </li>

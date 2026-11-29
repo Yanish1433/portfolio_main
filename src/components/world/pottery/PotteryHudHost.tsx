@@ -5,6 +5,7 @@ import { lazy, Suspense } from "react";
 import { useWorld } from "@/store/world";
 
 const PotteryHud = lazy(() => import("./PotteryHud"));
+const PotteryGuide = lazy(() => import("./PotteryGuide"));
 
 export default function PotteryHudHost() {
   const open = useWorld((s) => s.activeZone === "pottery" && s.panelOpen);
@@ -12,6 +13,7 @@ export default function PotteryHudHost() {
   return (
     <Suspense fallback={null}>
       <PotteryHud />
+      <PotteryGuide />
     </Suspense>
   );
 }
