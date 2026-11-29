@@ -165,6 +165,8 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
     const exp = Number(q.get("exp"));
     if (exp > 0 && exp < 4) setExposure(exp);
     initTime();
+    // The lost-graphics note lives on <body>: never let it outlive the town.
+    return () => document.getElementById("gl-lost")?.remove();
   }, []);
 
   return (
@@ -180,6 +182,9 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
           // Three/postprocessing rarely come back cleanly, so show a short note and reload the page once.
           const el = gl.domElement;
           el.addEventListener("webglcontextlost", (e) => {
+            // Leaving the town (e.g. to /recruiter) disposes the renderer on purpose: the canvas is already
+            // detached, or the route has changed. That is not a crash, so say nothing.
+            if (!el.isConnected || !window.location.pathname.startsWith("/town")) return;
             e.preventDefault();
             if (document.getElementById("gl-lost")) return;
             const n = document.createElement("div");
