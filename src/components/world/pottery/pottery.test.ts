@@ -342,3 +342,43 @@ test("every profile skill with a Simple Icons logo gets its brand glaze + logo; 
   assert.deepEqual(fallback, ["REST APIs", "WebSockets", "React Three Fiber"]); // no Simple Icons mark exists for these
   for (const a of ["NodeJS", "node", "Git", "GitHub", "JWT", "Tailwind", "Mongo"]) assert.equal(logoFor(a).kind, "brand", a);
 });
+
+// ---------------------------------------------------------------- step41: one origin, and out of the Skills view
+
+import { GALLERY } from "../zones";
+import { BUCKET, DRYING, MAT, PILE, POTTERY, potteryLayoutAt } from "./layout";
+
+test("step41: the whole corner is POTTERY + offsets (moving the origin translates every coordinate)", () => {
+  const a = potteryLayoutAt({ x: 0, z: 0 });
+  const b = potteryLayoutAt({ x: 3.5, z: -2.25 });
+  const near = (p: number, q: number) => assert.ok(Math.abs(p - q) < 1e-9);
+  const pairs: [{ x: number; z: number }, { x: number; z: number }][] = [
+    [a.wheel, b.wheel], [a.shelf, b.shelf], [a.pile, b.pile], [a.bucket, b.bucket], [a.mat, b.mat], [a.ring, b.ring],
+    ...a.drying.map((d, i) => [{ x: d[0], z: d[1] }, { x: b.drying[i][0], z: b.drying[i][1] }] as [{ x: number; z: number }, { x: number; z: number }]),
+    ...a.obstacles.map((o, i) => [o, b.obstacles[i]] as [{ x: number; z: number }, { x: number; z: number }]),
+  ];
+  for (const [p, q] of pairs) {
+    near(q.x - p.x, 3.5);
+    near(q.z - p.z, -2.25);
+  }
+  // and the exported constants are the layout at POTTERY
+  const at = potteryLayoutAt(POTTERY);
+  assert.deepEqual([WHEEL.x, WHEEL.z, PILE.x, PILE.z, BUCKET.x, MAT.z, DRYING[0][0]], [at.wheel.x, at.wheel.z, at.pile.x, at.pile.z, at.bucket.x, at.mat.z, at.drying[0][0]]);
+  assert.deepEqual([POTTERY_RING.x, POTTERY_RING.z], [at.ring.x, at.ring.z]);
+});
+
+test("step41: nothing of the corner stands between the Skills camera and the wheels (it sits below them on screen)", () => {
+  const sk = zoneById("skills-lab")!;
+  const v = ZONE_PRESETS["skills-lab"];
+  const camY = 1 + v.dist * Math.sin(v.pitch);
+  const reach = v.dist * Math.cos(v.pitch);
+  const cam = { x: sk.ring[0] + reach * Math.sin(v.yaw), z: sk.ring[1] + reach * Math.cos(v.yaw) };
+  const below = (x: number, z: number, y: number) => Math.atan2(camY - y, Math.hypot(x - cam.x, z - cam.z)); // angle below the horizon
+  const galleryBase = Math.min(below(GALLERY.x - 3.3, GALLERY.z, 0), below(GALLERY.x + 3.3, GALLERY.z, 0));
+  for (const o of POTTERY_OBSTACLES) {
+    for (const [x, z] of [[o.x - o.w / 2, o.z - o.d / 2], [o.x + o.w / 2, o.z - o.d / 2], [o.x - o.w / 2, o.z + o.d / 2], [o.x + o.w / 2, o.z + o.d / 2]]) {
+      // the tallest thing (the 1.8 m shelf) must read lower on screen than the gallery's base, with a margin
+      assert.ok(below(x, z, 1.8) > galleryBase + (4 * Math.PI) / 180, `corner ${x.toFixed(1)},${z.toFixed(1)} would cover the Skills wheels`);
+    }
+  }
+});

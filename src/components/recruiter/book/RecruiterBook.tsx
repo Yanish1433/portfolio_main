@@ -506,7 +506,7 @@ export function RecruiterBook({ pages, name, title }: { pages: PageDef[]; name: 
               <button type="button" data-corner="next" aria-label="Next page" disabled={idx + perView >= count} className={cx(s.corner, s.cornerR)} onClick={() => cornerClick(1)}>
                 <span aria-hidden="true">›</span>
               </button>
-              <p className={s.folio} role="status" aria-live="polite">
+              <p className={s.folio} data-tour="folio" role="status" aria-live="polite">
                 {folio}
               </p>
             </>
@@ -553,6 +553,7 @@ export function RecruiterBook({ pages, name, title }: { pages: PageDef[]; name: 
         </nav>
 
         <RecruiterHints
+          idx={idx}
           active={coverGone}
           onContact={() => {
             const t = hashToPage("#contact", metas);

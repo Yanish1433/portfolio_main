@@ -36,10 +36,12 @@ import PotteryHudHost from "./pottery/PotteryHudHost";
 import BaghChalHudHost from "./baghchal/BaghChalHudHost";
 import { useBagh } from "./baghchal/store";
 import Passport, { PassportButton, PassportPhoneButton } from "./passport/Passport";
+import Mission from "./passport/Mission";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
 import "./phone.css";
 import Onboarding from "./onboarding/Onboarding";
 import { useOnboarding } from "./onboarding/store";
+import HelpPanel, { HelpButton } from "./onboarding/Help";
 import { WheelCard, SkillFilterBar, WheelHint } from "./wheels/WheelUi";
 
 const RECRUITER_HREF = "/recruiter";
@@ -356,6 +358,7 @@ function EagleViewButton() {
     <button
       type="button"
       onClick={toggle}
+      data-tour="eagle"
       aria-label="Eagle view (V)"
       aria-pressed={eagle}
       title="Eagle view (V)"
@@ -464,6 +467,7 @@ function AvatarControls() {
         type="button"
         className={`${pill} [@media(pointer:coarse)]:max-[480px]:hidden`}
         onClick={() => useWorld.getState().dance()}
+        data-tour="dance"
         aria-label={`${LABELS.ui.dance} (G)`}
         title={`${LABELS.ui.dance} (G)`}
       >
@@ -530,16 +534,16 @@ function PhoneActions() {
   return (
     <div data-hud="actions" className="ph-actions" role="group" aria-label="Actions">
       {follow && (
-        <button type="button" onClick={() => useWorld.getState().dance()} aria-label={`${LABELS.ui.dance} (G)`}>
+        <button type="button" data-tour="dance-phone" onClick={() => useWorld.getState().dance()} aria-label={`${LABELS.ui.dance} (G)`}>
           <span aria-hidden="true">💃</span>
         </button>
       )}
-      <button type="button" onClick={toggleSpin} aria-label="360 degree view (O)" aria-pressed={spin}>
+      <button type="button" data-tour="spin-phone" onClick={toggleSpin} aria-label="360 degree view (O)" aria-pressed={spin}>
         <span aria-hidden="true">🔄</span>
       </button>
       {follow && <PassportPhoneButton />}
       {follow && (
-        <button type="button" onClick={() => useWorld.getState().setMinimapBig(!useWorld.getState().minimapBig)} aria-label="Map (M)">
+        <button type="button" data-tour="map-phone" onClick={() => useWorld.getState().setMinimapBig(!useWorld.getState().minimapBig)} aria-label="Map (M)">
           <span aria-hidden="true">🗺️</span>
         </button>
       )}
@@ -590,8 +594,11 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
       {!spin360 && <MiniMap />}
       {!spin360 && <PassportButton />}
       <Passport />
+      <Mission />
       <Spin360Hint />
       <Toast />
+      <HelpButton />
+      <HelpPanel />
       <Onboarding />
       {/* Bottom dock: zone card above the robot chat; on touch screens it sits above the joystick. */}
       <div data-hud="dock" className="ph-dock pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 p-4 pb-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">

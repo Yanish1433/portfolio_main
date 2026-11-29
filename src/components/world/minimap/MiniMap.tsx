@@ -399,6 +399,7 @@ export default function MiniMap() {
         <button
           type="button"
           onClick={() => setBig(true)}
+          data-tour="map"
           aria-label="Open big map (M)"
           className="ph-map-btn mt-1.5 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-2 text-[12px] font-semibold text-[#fbe9b7] focus:outline-none focus-visible:ring-2 focus-visible:ring-white min-[641px]:min-h-9"
         >

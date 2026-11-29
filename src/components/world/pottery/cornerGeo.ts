@@ -9,7 +9,7 @@ import { COL } from "../nepal/kit";
 import { BANDS, clampClay, type Clay } from "./clayProfile";
 import { ClayGeometry } from "./clayGeometry";
 import { bandWeight, glazeFor, toCss } from "./glaze";
-import { DRYING, PILE, SHELF, WHEEL, ATLAS, SHELF_SCALE, shelfSlot, shelfYaw } from "./layout";
+import { BUCKET, DRYING, MAT, PILE, SHELF, WHEEL, ATLAS, SHELF_SCALE, shelfSlot, shelfYaw } from "./layout";
 import { type SavedPot } from "./save";
 
 export { ATLAS, SHELF_SCALE };
@@ -35,8 +35,8 @@ function buildWoodGeometry(): THREE.BufferGeometry | null {
   for (const dx of [-1, 1]) P.box("wood", 0.09, 1.78, 0.4, sx + dx * (SHELF.w / 2 + 0.02), 0.89, sz, D);
   for (const y of SHELF.boards) P.box("wood", SHELF.w + 0.1, 0.05, SHELF.d, sx, y, sz, W);
   // water bucket by the wheel
-  P.add("wood", new THREE.CylinderGeometry(0.17, 0.14, 0.3, 12, 1, true), D, T(15.45, 0.15, 5.15));
-  P.add("wood", new THREE.CylinderGeometry(0.14, 0.14, 0.02, 12), "#5d7f86", T(15.45, 0.24, 5.15));
+  P.add("wood", new THREE.CylinderGeometry(0.17, 0.14, 0.3, 12, 1, true), D, T(BUCKET.x, 0.15, BUCKET.z));
+  P.add("wood", new THREE.CylinderGeometry(0.14, 0.14, 0.02, 12), "#5d7f86", T(BUCKET.x, 0.24, BUCKET.z));
   return P.merge().get("wood") ?? null;
 }
 
@@ -102,7 +102,7 @@ export function buildPotsGeometry(pots: readonly SavedPot[], hexFor?: (skill: st
   P.add("clay", lump, "#80614e", T(PILE.x - 0.25, 0.12, PILE.z - 0.3, 1.1, [0.7, 0.45, 0.65]));
   P.add("clay", lump, "#94735c", T(PILE.x + 0.2, 0.3, PILE.z + 0.05, 2.0, [0.6, 0.42, 0.55]));
   // a plank under the drying pots
-  P.box("clay", 1.3, 0.05, 1.0, 15.75, 0.025, 3.95, "#7a5a45");
+  P.box("clay", 1.3, 0.05, 1.0, MAT.x, 0.025, MAT.z, "#7a5a45");
   const parts: THREE.BufferGeometry[] = [];
   // the kick wheel and the shelf frame ride in the same mesh (one draw call for the whole idle corner): flat vertex colours, no atlas lookup
   const wood = buildWoodGeometry();

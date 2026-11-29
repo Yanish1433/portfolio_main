@@ -147,7 +147,7 @@ export default function GuestbookButton() {
   return (
     <>
       {enabled && (
-        <button type="button" className={pill} onClick={openForm} aria-label="Leave a note, सन्देश" title="Leave a note / सन्देश">
+        <button type="button" data-tour="notes" className={pill} onClick={openForm} aria-label="Leave a note, सन्देश" title="Leave a note / सन्देश">
           <span aria-hidden="true">🎏</span>
           <span className="hidden 2xl:inline">
             Leave a note / <span lang="ne" style={{ fontFamily: "Mukta, sans-serif" }}>सन्देश</span>

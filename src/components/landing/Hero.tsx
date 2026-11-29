@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { todAt } from "@/lib/time/clock";
 import s from "./landing.module.css";
 
 const FLAGS = Array.from({ length: 30 }, (_, i) => i);
 const DUST = 36;
 
-/** The living picture of the real town behind everything: photo (by time of day), drifting clouds, golden dust, diyo glows, prayer flags. */
+/** The living picture of the real town behind everything: night photo, drifting clouds, golden dust, diyo glows, prayer flags. */
 export function Hero() {
   const box = useRef<HTMLDivElement>(null);
-  const from = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
 
   // Everything endless (push-in, clouds, flags, shimmer, dust) waits for load + idle, then data-live switches it on.
@@ -34,28 +32,6 @@ export function Hero() {
       window.clearTimeout(t);
       delete root.dataset.live;
     };
-  }, []);
-
-  // The clock flows on this page too: when the band changes, the picture just left fades out on top of the new one.
-  useEffect(() => {
-    const root = box.current?.closest<HTMLElement>("[data-time-root]");
-    let last = root?.dataset.tod;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const onTime = (e: Event) => {
-      const next = todAt((e as CustomEvent<number>).detail);
-      const f = from.current;
-      if (f && last && next !== last && !reduced) {
-        f.style.transition = "none";
-        f.dataset.from = last;
-        f.style.opacity = "1";
-        void f.offsetWidth;
-        f.style.transition = "opacity 1.2s ease";
-        f.style.opacity = "0";
-      }
-      last = next;
-    };
-    window.addEventListener("world-time", onTime);
-    return () => window.removeEventListener("world-time", onTime);
   }, []);
 
   // Parallax (<= 12 px, overlays only): mouse on desktop, device tilt on phones.
@@ -153,7 +129,6 @@ export function Hero() {
       <div ref={box} className={s.hero} aria-hidden="true">
         <div className={s.stage}>
           <div className={s.pic} />
-          <div ref={from} className={s.picFrom} />
         </div>
         <div className={s.clouds}>
           <i className={s.cloudA} />

@@ -69,7 +69,7 @@ export function PeekStrip() {
     };
   }, []);
   return (
-    <section className={s.peekSection} aria-labelledby="peek-h">
+    <section id="inside" className={s.peekSection} aria-labelledby="peek-h">
       <h2 id="peek-h" className={s.peekH}>
         What&rsquo;s inside
       </h2>

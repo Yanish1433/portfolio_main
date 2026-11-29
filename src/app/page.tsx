@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { OG_IMAGE } from "@/content/og";
-import { profile, type Project } from "@/content/profile";
-import { featuredProjects } from "@/content/showcase";
+import { profile } from "@/content/profile";
 import { ExploreDoor, ReadDoor } from "@/components/landing/Doors";
 import { Greeting } from "@/components/landing/Greeting";
 import { Hero } from "@/components/landing/Hero";
 import { PeekStrip } from "@/components/landing/Peek";
-import { HERO_PRELOAD_SCRIPT } from "@/components/landing/heroImages";
-import { RECRUITER_HREF } from "@/components/landing/routes";
+import { heroFile } from "@/components/landing/heroImages";
+import { Projects } from "@/components/landing/Projects";
+import { ScrollCue } from "@/components/landing/ScrollCue";
 import s from "@/components/landing/landing.module.css";
-import TimePill from "@/lib/time/TimePill";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
-import { TIME_SCRIPT } from "@/lib/time/timeScript";
 
 const description = `${profile.name}: ${profile.title}. ${profile.tagline} Walk through my 3D Bhaktapur-style town, or take the quick view.`;
 
@@ -28,25 +25,16 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: `${profile.name} · ${profile.title}`, description, images: [OG_IMAGE] },
 };
 
-/** The three proof photos: flagships first, then any other project that has a poster. Cards without one are left out. */
-function proofProjects(): Project[] {
-  const flags = featuredProjects();
-  const rest = profile.projects.filter((p) => !flags.includes(p) && p.media?.poster);
-  return [...flags, ...rest].filter((p) => p.media?.poster).slice(0, 3);
-}
-
 export default function Landing() {
-  const proof = proofProjects();
   return (
-    // The inline script sets data-theme (day|night) and --glow on this wrapper before first paint, so React must not complain.
-    <div className={s.root} data-time-root data-landing-root suppressHydrationWarning>
-      <script dangerouslySetInnerHTML={{ __html: TIME_SCRIPT }} />
+    // step41: the landing is always night (no clock, no script): night theme, night hero, full night glow.
+    <div className={s.root} data-time-root data-landing-root data-theme="night" data-tod="night" style={{ "--glow": 1 } as React.CSSProperties}>
       <link rel="preload" href="/fonts/Kalam-Regular-devanagari.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-      <script dangerouslySetInnerHTML={{ __html: HERO_PRELOAD_SCRIPT }} />
+      <link rel="preload" as="image" type="image/avif" media="(orientation: landscape)" href={heroFile("wide").avif} />
+      <link rel="preload" as="image" type="image/avif" media="(orientation: portrait)" href={heroFile("tall").avif} />
       <Hero />
       <div className={s.topBar} data-hud="top-bar">
         <SoundToggle className="h-11 min-w-11 sm:h-10" />
-        <TimePill />
       </div>
       <main className={s.main}>
         <section className={s.first}>
@@ -60,23 +48,14 @@ export default function Landing() {
           </Greeting>
           <div className={s.doors}>
             <ExploreDoor />
+            <p className={s.or} aria-hidden="true">─ or ─</p>
             <ReadDoor />
           </div>
+          <ScrollCue />
         </section>
         <div className={s.below}>
         <PeekStrip />
-        {proof.length > 0 && (
-          <ul className={s.proof} aria-label="A few projects">
-            {proof.map((p, i) => (
-              <li key={p.id} className={s.photo} style={{ "--tilt": `${[-2, 1.5, -1][i]}deg` } as React.CSSProperties}>
-                <a href={`${RECRUITER_HREF}#${p.id}`}>
-                  <Image src={p.media!.poster!} alt="" width={1600} height={760} sizes="(min-width: 900px) 220px, 30vw" loading="lazy" />
-                  <span>{p.name}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Projects />
         </div>
       </main>
     </div>

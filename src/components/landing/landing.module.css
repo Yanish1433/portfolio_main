@@ -13,32 +13,19 @@
   font-family: Kalam, Mukta, "Nirmala UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
   background: #1b120c;
 }
+html:has(.root) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.root) { scroll-behavior: auto; } }
 .root :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
 
-/* ---- the hero: the real town, fixed and full-bleed. Photo by [data-tod] (set before paint), cloud strips, dust, glows, a readable veil. */
+/* ---- the hero: the real town, fixed and full-bleed. Night photo only, cloud strips, dust, glows, a readable veil. */
 .hero { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #1b120c; --px: 0; --py: 0; }
 .stage { position: absolute; inset: 0; transform-origin: 50% 60%; }
-.pic, .picFrom { position: absolute; inset: 0; background: center / cover no-repeat; }
-.picFrom { opacity: 0; }
+.pic { position: absolute; inset: 0; background: center / cover no-repeat; }
 @keyframes pushin { from { transform: scale(1); } to { transform: scale(1.07); } }
 
-.root[data-tod="morning"] .pic { background-image: url("/landing/hero/morning-wide.webp"); background-image: image-set(url("/landing/hero/morning-wide.avif") type("image/avif"), url("/landing/hero/morning-wide.webp") type("image/webp")); }
-.root[data-tod="day"] .pic { background-image: url("/landing/hero/day-wide.webp"); background-image: image-set(url("/landing/hero/day-wide.avif") type("image/avif"), url("/landing/hero/day-wide.webp") type("image/webp")); }
-.root[data-tod="evening"] .pic { background-image: url("/landing/hero/evening-wide.webp"); background-image: image-set(url("/landing/hero/evening-wide.avif") type("image/avif"), url("/landing/hero/evening-wide.webp") type("image/webp")); }
 .root[data-tod="night"] .pic { background-image: url("/landing/hero/night-wide.webp"); background-image: image-set(url("/landing/hero/night-wide.avif") type("image/avif"), url("/landing/hero/night-wide.webp") type("image/webp")); }
-.picFrom[data-from="morning"] { background-image: url("/landing/hero/morning-wide.webp"); }
-.picFrom[data-from="day"] { background-image: url("/landing/hero/day-wide.webp"); }
-.picFrom[data-from="evening"] { background-image: url("/landing/hero/evening-wide.webp"); }
-.picFrom[data-from="night"] { background-image: url("/landing/hero/night-wide.webp"); }
 @media (orientation: portrait) {
-  .root[data-tod="morning"] .pic { background-image: url("/landing/hero/morning-tall.webp"); background-image: image-set(url("/landing/hero/morning-tall.avif") type("image/avif"), url("/landing/hero/morning-tall.webp") type("image/webp")); }
-  .root[data-tod="day"] .pic { background-image: url("/landing/hero/day-tall.webp"); background-image: image-set(url("/landing/hero/day-tall.avif") type("image/avif"), url("/landing/hero/day-tall.webp") type("image/webp")); }
-  .root[data-tod="evening"] .pic { background-image: url("/landing/hero/evening-tall.webp"); background-image: image-set(url("/landing/hero/evening-tall.avif") type("image/avif"), url("/landing/hero/evening-tall.webp") type("image/webp")); }
   .root[data-tod="night"] .pic { background-image: url("/landing/hero/night-tall.webp"); background-image: image-set(url("/landing/hero/night-tall.avif") type("image/avif"), url("/landing/hero/night-tall.webp") type("image/webp")); }
-  .picFrom[data-from="morning"] { background-image: url("/landing/hero/morning-tall.webp"); }
-  .picFrom[data-from="day"] { background-image: url("/landing/hero/day-tall.webp"); }
-  .picFrom[data-from="evening"] { background-image: url("/landing/hero/evening-tall.webp"); }
-  .picFrom[data-from="night"] { background-image: url("/landing/hero/night-tall.webp"); }
 }
 
 .clouds { position: absolute; inset: 0; overflow: hidden; transform: translate3d(calc(var(--px) * -10px), calc(var(--py) * -5px), 0); }
@@ -113,8 +100,20 @@
 .enter:hover .leafR, .enter:focus-visible .leafR { transform: translateX(9px); }
 .enter[data-go="true"] { transform: scale(1.12); opacity: 0.1; transition: transform 0.45s ease-in, opacity 0.45s ease-in; }
 .enter[data-go="true"] .leafL { transform: translateX(-60%); } .enter[data-go="true"] .leafR { transform: translateX(60%); }
-.quick { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; font-size: 1.1rem; font-weight: 600; text-decoration: none; color: var(--cream); border-radius: 999px; border: 2px solid rgba(255, 224, 138, 0.7); background: rgba(24, 12, 5, 0.6); transition: background 0.25s, transform 0.25s; animation: rise 0.9s 0.4s ease-out both; }
-.quick:hover, .quick:focus-visible { background: rgba(60, 30, 12, 0.85); transform: translateY(-2px); }
+.enterSub { display: block; margin-top: 2px; font-size: 0.95rem; font-weight: 600; color: var(--cream); text-align: center; }
+.or { margin: 0; font-size: 1rem; letter-spacing: 0.1em; color: var(--cream); opacity: 0.85; text-shadow: 0 1px 6px #000; }
+/* the quiet second choice: a plain cream paper card, smaller, no glow, dark-wood text */
+.quick { display: flex; align-items: center; gap: 12px; width: min(19rem, 88vw); min-height: 52px; padding: 8px 16px; text-decoration: none; color: #3e2416; border-radius: 6px; border: 1px solid #c9b88f; background: var(--paper); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); transition: transform 0.25s; animation: rise 0.9s 0.4s ease-out both; }
+.quick:hover, .quick:focus-visible { transform: translateY(-2px); }
+.quickIcon { font-size: 1.5rem; line-height: 1; }
+.quickText { display: flex; flex-direction: column; font-size: 0.95rem; line-height: 1.25; }
+.quickText b { font-size: 1.05rem; }
+
+/* ---- the scroll cue: in flow under the doors, gone once the visitor scrolls */
+.cue { display: flex; flex-direction: column; align-items: center; min-height: 44px; padding: 4px 12px; font-size: 1rem; font-weight: 600; text-decoration: none; color: var(--cream); text-shadow: 0 1px 8px #000; transition: opacity 0.3s; }
+.cue[data-gone="true"] { opacity: 0; pointer-events: none; }
+.cueArrow { animation: bob 1.8s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, 6px, 0); } }
 
 /* ---- below the fold: a carved-wood band with the peek strip and the project polaroids */
 .below { box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 44px; padding: 40px 18px 64px; border-top: 3px solid rgba(229, 193, 88, 0.7);
@@ -131,19 +130,34 @@
   .peek li { flex: 0 0 78%; scroll-snap-align: center; }
 }
 
-/* ---- project polaroids */
-.proof { display: flex; justify-content: center; gap: 22px; margin: 0; padding: 12px 0 0; list-style: none; flex-wrap: wrap; }
-.photo { transform: rotate(var(--tilt, 0deg)); }
-.photo a { position: relative; display: block; width: clamp(130px, 28vw, 220px); padding: 6px 6px 8px; text-decoration: none; color: #2b1d14; background: #fdf6e3; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5); transition: transform 0.25s; }
-.photo a::before { content: ""; position: absolute; top: -9px; left: 50%; width: 56px; height: 18px; margin-left: -28px; background: rgba(230, 205, 140, 0.8); transform: rotate(-3deg); }
-.photo a:hover, .photo a:focus-visible { transform: translateY(-3px) scale(1.04); }
-.photo img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: #2a1c12; }
-.photo span { display: block; margin-top: 4px; font-size: 0.95rem; font-weight: 600; line-height: 1.2; }
+/* ---- projects by Yanish: carved wood frame, cream paper, gold accents; a swipe row on phones */
+.projSection { width: min(72rem, 100%); }
+.projRow { display: flex; gap: 18px; margin: 0; padding: 4px 0 10px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
+.projCard { flex: 0 0 min(21rem, 80%); scroll-snap-align: center; display: flex; flex-direction: column; overflow: hidden; color: #2b1d14; background: var(--paper); border: 4px solid #5a3a20; border-radius: 10px; box-shadow: 0 0 0 2px rgba(229, 193, 88, 0.7), 0 8px 20px rgba(0, 0, 0, 0.5); }
+.projSmall { flex-basis: min(16rem, 74%); }
+.projPic { display: block; width: 100%; height: auto; aspect-ratio: 1600 / 760; object-fit: cover; background: #2a1c12; }
+.projFrame { display: grid; place-items: center; aspect-ratio: 1600 / 300; font-size: 1.6rem; font-weight: 700; color: var(--gold); background: #3e2416 url(/textures/ui/lokta-wood.png) repeat; box-shadow: inset 0 0 0 3px rgba(229, 193, 88, 0.5); }
+.projBody { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 12px 14px 14px; }
+.projName { margin: 0; font-size: 1.3rem; line-height: 1.2; color: var(--red); }
+.projName a { color: inherit; text-decoration: none; }
+.projName a:hover, .projName a:focus-visible { text-decoration: underline; }
+.projLine { margin: 0; font-size: 1rem; line-height: 1.35; }
+.projNote { margin: 0; font-size: 0.9rem; font-style: italic; color: #5a3a20; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chips li { padding: 2px 8px; font-size: 0.8rem; border-radius: 999px; background: #e8d6a8; border: 1px solid #c9b88f; }
+.projLinks { display: flex; gap: 10px; margin-top: auto; padding-top: 4px; }
+.projLinks a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 76px; padding: 0 16px; font-weight: 700; text-decoration: none; color: var(--gold); background: #3e2416; border-radius: 8px; border: 2px solid #c9a23f; }
+.projLinks a:hover, .projLinks a:focus-visible { background: #5a3a20; }
+.projMore { margin: 18px 0 0; text-align: center; }
+.projGo { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; font-size: 1.2rem; font-weight: 700; text-decoration: none; color: var(--gold); border: 2px solid rgba(255, 224, 138, 0.8); border-radius: 999px; background: rgba(24, 12, 5, 0.7); }
+.projGo:hover, .projGo:focus-visible { background: rgba(60, 30, 12, 0.9); }
+@media (min-width: 1100px) { .projRow { flex-wrap: wrap; justify-content: center; overflow: visible; } }
+@media (max-width: 700px) { .projRow { padding-inline: 16px; scroll-padding-inline: 16px; margin-inline: -18px; } .doors, .enter, .quick { width: 100%; } }
 
 @media (max-width: 640px) { .first { padding-top: 76px; padding-bottom: 150px; gap: 22px; } }
 @media (prefers-reduced-motion: reduce) {
-  .stage, .cloudA, .cloudB, .flags b, .namaste, .diyo, .greeting, .enter, .quick { animation: none !important; }
-  .enter, .leaf, .quick, .tile, .photo a { transition: none; }
+  .stage, .cloudA, .cloudB, .flags b, .namaste, .diyo, .greeting, .enter, .quick, .cueArrow { animation: none !important; }
+  .enter, .leaf, .quick, .tile { transition: none; }
   .enter:hover, .enter:focus-visible, .tile:hover, .quick:hover { transform: none; }
   .dust { display: none; }
   .clouds, .diyo { transform: none; }

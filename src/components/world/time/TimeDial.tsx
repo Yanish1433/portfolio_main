@@ -54,6 +54,7 @@ export default function TimeDial() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        data-tour="time"
         aria-label={`Time of day, ${formatTime(minutes)}. Change it (N: day or night)`}
         title="Time of day (N)"
         className={pillClass("h-10 gap-1.5")}

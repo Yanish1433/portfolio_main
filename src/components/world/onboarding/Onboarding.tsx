@@ -1,18 +1,17 @@
 "use client";
 
-// step39: the town's "Quick welcome": six short steps in a guide card, with a pulsing ring on the thing it talks about.
-// Runs once (flag onboarded-v1); pauses (never ends) while the world is busy; replay from "❓ Help" or by typing "help".
+// step42: the town tutorial: a heading card that points at ❓ Help, then 4 coach marks, then an end card.
+// Runs once (flag onboarded-v2); pauses (never ends) while the world is busy; replay from the Help panel or by typing "help".
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorld } from "@/store/world";
 import { play } from "@/lib/sound";
 import { useBagh } from "../baghchal/store";
 import { danceClock } from "../dance/danceWarm";
 import { usePassport } from "../passport/store";
-import { startQuickTour } from "../robot/actions";
-import { bubbleRect, blockedReason, isPhoneLayout, nextStep, ONBOARD_KEY, ringMode, shouldStart, START_DELAY_MS, writeFlag, type StorageLike } from "./rules";
-import { REPLAY_EVENT, STEPS } from "./steps";
-import { useOnboarding } from "./store";
-import s from "./onboarding.module.css";
+import { blockedReason, nextStep, ONBOARD_KEY, shouldStart, START_DELAY_MS, writeFlag, type StorageLike } from "./rules";
+import { Coach, useView } from "./Coach";
+import { REPLAY_EVENT, STEPS, TUTORIAL_STEPS } from "./steps";
+import { useHelp, useOnboarding } from "./store";
 
 export { useOnboarding };
 
@@ -26,63 +25,12 @@ const store = (): StorageLike => {
   }
 };
 
-const rectOk = (r: DOMRect) => r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight;
-
-/** Rects to ring: each selector's element; if it is hidden (phone ⋯ menu closed) point at the ⋯ button instead. */
-function ringRects(selectors: string[]): DOMRect[] {
-  const out: DOMRect[] = [];
-  const seen = new Set<Element>();
-  for (const sel of selectors) {
-    let el = document.querySelector(sel);
-    if (el && !rectOk(el.getBoundingClientRect())) el = el.closest(".ph-menu") ? document.querySelector('[data-hud="menu-button"]') : null;
-    if (!el || seen.has(el)) continue;
-    const r = el.getBoundingClientRect();
-    if (!rectOk(r)) continue;
-    seen.add(el);
-    out.push(r);
-  }
-  return out;
-}
-
-function Rings({ selectors, reduced }: { selectors: string[]; reduced: boolean }) {
-  const [rects, setRects] = useState<{ l: number; t: number; w: number; h: number }[]>([]);
-  useEffect(() => {
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const next = ringRects(selectors).map((r) => ({ l: r.left - 5, t: r.top - 5, w: r.width + 10, h: r.height + 10 }));
-      setRects((p) => (p.length === next.length && p.every((q, i) => q.l === next[i].l && q.t === next[i].t && q.w === next[i].w && q.h === next[i].h) ? p : next));
-    };
-    const queue = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    queue();
-    const poll = window.setInterval(queue, 400); // menus open and close, the minimap resizes
-    window.addEventListener("resize", queue);
-    window.visualViewport?.addEventListener("resize", queue);
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      window.clearInterval(poll);
-      window.removeEventListener("resize", queue);
-      window.visualViewport?.removeEventListener("resize", queue);
-    };
-  }, [selectors]);
-  const mode = ringMode(reduced);
-  return (
-    <>
-      {rects.map((r, i) => (
-        <div key={i} aria-hidden="true" className={`${s.ring} ${mode === "pulse" ? s.pulse : s.static}`} style={{ left: r.l, top: r.t, width: r.w, height: r.h }} />
-      ))}
-    </>
-  );
-}
-
-const btn = "pointer-events-auto min-h-[44px] rounded-full px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white";
+const GLOW_MS = 5200;
 
 export default function Onboarding() {
   const [step, setStep] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
-  const [view, setView] = useState<{ vw: number; vh: number; coarse: boolean; reduced: boolean } | null>(null);
+  const view = useView();
   const pending = useRef(false); // the automatic first-visit start is still waiting
   const quietSince = useRef<number | null>(null);
   const replaying = useRef(false); // a visitor-asked replay is not held back by the spawn dance or an info card
@@ -95,15 +43,8 @@ export default function Onboarding() {
     }
   }, []);
 
-  useEffect(() => {
-    const measure = () =>
-      setView({ vw: window.innerWidth, vh: window.innerHeight, coarse: window.matchMedia("(pointer: coarse)").matches, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, []);
-
-  const finish = useCallback(() => {
+  /** `celebrate`: the end card was finished, so ❓ Help glows softly for a few seconds. */
+  const finish = useCallback((celebrate = false) => {
     writeFlag(store(), ONBOARD_KEY);
     shownThisSession = true;
     pending.current = false;
@@ -111,9 +52,13 @@ export default function Onboarding() {
     setStep(null);
     setPaused(false);
     useOnboarding.setState({ active: false });
+    if (celebrate) {
+      useHelp.setState({ glow: true });
+      window.setTimeout(() => useHelp.setState({ glow: false }), GLOW_MS);
+    }
   }, []);
 
-  // replay ("❓ Help", the word "help")
+  // replay (Help panel, the word "help")
   useEffect(() => {
     const on = () => {
       pending.current = false;
@@ -140,7 +85,8 @@ export default function Onboarding() {
         dancing: danceClock.active && !replaying.current,
         shownThisSession,
       };
-      const busy = blockedReason(state) !== null || (!!w.info && !replaying.current) || usePassport.getState().open || w.tourActive;
+      // panels (info card, passport, Help), dance, eagle and the town tour all pause it; closing them brings the card back
+      const busy = blockedReason(state) !== null || (!!w.info && !replaying.current) || usePassport.getState().open || useHelp.getState().open || w.tourActive;
       const now = performance.now();
       if (busy) quietSince.current = null;
       else quietSince.current ??= now;
@@ -155,11 +101,11 @@ export default function Onboarding() {
     return () => window.clearInterval(id);
   }, []);
 
-  // steps that wait for the visitor to do the thing
+  // steps that wait for the visitor to do the thing (walk, look); "press" steps are handled by the coach mark
   useEffect(() => {
     if (step === null || paused) return;
     const kind = STEPS[step].advanceOn;
-    if (!kind) return;
+    if (kind !== "walk" && kind !== "look") return;
     const w0 = useWorld.getState();
     const seq0 = w0.interruptSeq;
     const custom0 = w0.viewCustom;
@@ -188,66 +134,29 @@ export default function Onboarding() {
     return () => window.removeEventListener("keydown", onKey);
   }, [step, paused, finish]);
 
-  const showing = step !== null && !paused && !!view;
-  useEffect(() => {
-    useOnboarding.setState({ showing });
-    return () => useOnboarding.setState({ showing: false });
-  }, [showing]);
   if (step === null || paused || !view) return null;
   const cur = STEPS[step];
-  const phone = isPhoneLayout(view.vw, view.vh, view.coarse);
-  const text = view.coarse ? cur.phone : cur.desktop;
   const last = step === STEPS.length - 1;
-  const r = phone ? bubbleRect(view.vw, view.vh) : null;
-  const style = r ? { left: r.x, top: r.y, width: r.w, maxHeight: r.h } : undefined;
+  const targets = view.coarse ? cur.target.phone : cur.target.desktop;
+  const text = view.coarse ? cur.phone : cur.desktop;
+  const buttons = last
+    ? [{ label: "Start exploring", primary: true, onClick: () => finish(true) }]
+    : [
+        { label: "Skip", onClick: () => finish() },
+        { label: step === 0 ? "Start ▶" : "Next ▶", primary: true, onClick: next },
+      ];
   return (
-    <>
-      <Rings selectors={view.coarse ? cur.ring.phone : cur.ring.desktop} reduced={view.reduced} />
-      <div
-        data-hud="onboarding"
-        role="region"
-        aria-label="Quick welcome"
-        style={style}
-        className={`pointer-events-auto absolute z-30 flex flex-col gap-2 overflow-auto rounded-xl border-2 border-[#c9a227] bg-[#3e2416] p-3 text-[#fbe9b7] shadow-lg ${
-          phone ? "" : "bottom-[92px] left-1/2 w-[min(380px,calc(100vw-2rem))] -translate-x-1/2"
-        }`}
-      >
-        <p className="flex items-start gap-2 text-sm leading-snug" aria-live="polite">
-          <span aria-hidden="true">🤖</span>
-          <span>{text}</span>
-        </p>
-        <div className="flex items-center gap-2">
-          <span className="mr-auto text-xs opacity-80">
-            ({step + 1}/{STEPS.length})
-          </span>
-          {last ? (
-            <>
-              <button
-                type="button"
-                className={`${btn} bg-[#c9a227] text-[#3a2419]`}
-                onClick={() => {
-                  finish();
-                  startQuickTour();
-                }}
-              >
-                🧭 Quick tour
-              </button>
-              <button type="button" className={`${btn} border border-[#c9a227]`} onClick={finish}>
-                Done
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className={`${btn} border border-[#c9a227]`} onClick={finish}>
-                Skip
-              </button>
-              <button type="button" className={`${btn} bg-[#c9a227] text-[#3a2419]`} onClick={next}>
-                Next
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    </>
+    <Coach
+      key={step}
+      label="Quick tutorial"
+      title={cur.title}
+      text={text}
+      progress={step > 0 && !last ? `${step}/${TUTORIAL_STEPS}` : undefined}
+      targets={targets}
+      scrim={cur.scrim}
+      sparkle={last}
+      buttons={buttons}
+      onPress={cur.advanceOn === "press" ? next : undefined}
+    />
   );
 }

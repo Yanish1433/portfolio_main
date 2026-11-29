@@ -1,5 +1,0 @@
-.ring { position: fixed; z-index: 45; pointer-events: none; border-radius: 14px; border: 3px solid #c9a227; box-shadow: 0 0 0 3px rgba(62, 36, 22, 0.55), 0 0 14px 2px rgba(229, 193, 88, 0.7); }
-.pulse { animation: ringPulse 1.4s ease-in-out infinite; }
-.static { animation: none; }
-@keyframes ringPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }

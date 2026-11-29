@@ -8,7 +8,7 @@ import styles from "@/components/recruiter/recruiter.module.css";
 import { aboutPhoto } from "@/content/aboutPhoto";
 import { OG_IMAGE } from "@/content/og";
 import { profile } from "@/content/profile";
-import TimePill from "@/lib/time/TimePill";
+import { ThemeSwitch } from "@/components/recruiter/ThemeSwitch";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
 
 const title = `${profile.name} — ${profile.title} (Recruiter view)`;
@@ -31,7 +31,7 @@ export default function RecruiterPage() {
       </main>
       <div className={styles.topBar} data-hud="top-bar">
         <SoundToggle className="h-11 min-w-11 sm:h-10" />
-        <TimePill />
+        <ThemeSwitch />
       </div>
       <RobotChatClient />
     </>

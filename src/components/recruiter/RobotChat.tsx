@@ -103,7 +103,7 @@ export function RobotChat({ greet, ask }: RobotChatProps) {
   }
 
   return (
-    <div className={styles.robotWrap} data-sound="off">
+    <div className={styles.robotWrap} data-robot-wrap data-sound="off">
       {open && (
         <div id={panelId} role="dialog" aria-label="Chat with the portfolio robot" className={styles.robotPanel}>
           <div className={styles.robotHead}>

@@ -38,6 +38,7 @@ export function ExploreDoor() {
       href={WORLD_HREF}
       prefetch={false}
       className={s.enter}
+      aria-label="Enter the 3D town. Walk in and explore."
       data-sound="off"
       onPointerEnter={() => {
         warm();
@@ -54,18 +55,25 @@ export function ExploreDoor() {
       <span className={`${s.leaf} ${s.leafL}`} aria-hidden="true" />
       <span className={`${s.leaf} ${s.leafR}`} aria-hidden="true" />
       <span className={s.enterLabel}>
-        Enter the town <span aria-hidden="true">→</span>
+        <span aria-hidden="true">🏯 </span>Enter the 3D town <span aria-hidden="true">→</span>
+        <small className={s.enterSub}>Walk in and explore</small>
       </span>
     </Link>
   );
 }
 
-/** The quiet second choice: the one-minute book. */
+/** The quiet second choice: a plain paper card, the one-minute profile. */
 export function ReadDoor() {
   const router = useRouter();
   return (
-    <Link href={RECRUITER_HREF} prefetch={false} className={s.quick} data-sound="off" onPointerEnter={() => router.prefetch(RECRUITER_HREF)}>
-      Too busy? Read it in 1 min
+    <Link href={RECRUITER_HREF} prefetch={false} className={s.quick} data-sound="off" aria-label="Read my profile in 1 minute" onPointerEnter={() => router.prefetch(RECRUITER_HREF)}>
+      <span className={s.quickIcon} aria-hidden="true">
+        📄
+      </span>
+      <span className={s.quickText}>
+        <b>Short on time?</b>
+        <span>Read my profile in 1 min</span>
+      </span>
     </Link>
   );
 }

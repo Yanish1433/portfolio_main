@@ -9,6 +9,8 @@ import { PLACE_ICON, PLACE_IDS, PLACE_INK, allCollected, countStamps, type Place
 import { play } from "@/lib/sound";
 import { startDwellWatcher, usePassport } from "./store";
 import BonusStamps from "./BonusStamps";
+import { trackerDots, trackerText, useAttention } from "./Mission";
+import { useMission } from "./missionStore";
 import s from "./passport.module.css";
 
 const placeName = (id: PlaceId) => zoneById(id)?.label ?? id;
@@ -122,7 +124,7 @@ function Passport() {
         <div className={s.toast} key={toast.n} role="status" aria-live="polite">
           <Seal id={toast.id} size={72} />
           <span className={s.toastText}>
-            Stamped! {countStamps(stamps)} / {PLACE_IDS.length}
+            +1 stamp! {countStamps(stamps)} / {PLACE_IDS.length}
           </span>
         </div>
       )}
@@ -192,25 +194,45 @@ function Passport() {
   );
 }
 
-/** Desktop button under the mini-map (phones use the action cluster). */
+/** Desktop button under the mini-map (phones use the action cluster). Once the mission is introduced it is the mission tracker. */
 export function PassportButton() {
   const n = usePassport((p) => countStamps(p.stamps));
   const setOpen = usePassport((p) => p.setOpen);
+  const started = useMission((m) => m.started);
+  const shake = useAttention();
   const ready = useWorld((w) => w.loaded && !!w.character && !w.pickerOpen && !w.cinema);
   if (!ready) return null;
   return (
-    <button type="button" data-hud="passport-btn" className={`${s.deskBtn} pointer-events-auto`} onClick={() => setOpen(true)} aria-label={`Passport: ${n} of ${PLACE_IDS.length} places stamped`}>
-      <span aria-hidden="true">📖</span> {n} / {PLACE_IDS.length}
+    <button
+      type="button"
+      data-hud="passport-btn"
+      data-tour="passport"
+      data-mission={started ? "" : undefined}
+      className={`${s.deskBtn} ${shake ? s.shake : ""} pointer-events-auto`}
+      onClick={() => setOpen(true)}
+      aria-label={`Passport mission: ${n} of ${PLACE_IDS.length} places stamped`}
+    >
+      {started ? (
+        <>
+          <span aria-hidden="true">🎯</span> {trackerText(n)} <span aria-hidden="true" className={s.trackDots}>{trackerDots(n)}</span>
+        </>
+      ) : (
+        <>
+          <span aria-hidden="true">📖</span> {n} / {PLACE_IDS.length}
+        </>
+      )}
     </button>
   );
 }
 
-/** Phone action-cluster button (same look as its siblings, styled by .ph-actions). */
+/** Phone action-cluster button (same look as its siblings, styled by .ph-actions). The n/8 badge sits ON it, so no new rect. */
 export function PassportPhoneButton() {
   const n = usePassport((p) => countStamps(p.stamps));
+  const shake = useAttention();
   return (
-    <button type="button" onClick={() => usePassport.getState().setOpen(true)} aria-label={`Passport: ${n} of ${PLACE_IDS.length} places stamped`}>
+    <button type="button" data-tour="passport-phone" className={`${s.phoneBtn} ${shake ? s.shake : ""}`} onClick={() => usePassport.getState().setOpen(true)} aria-label={`Passport mission: ${n} of ${PLACE_IDS.length} places stamped`}>
       <span aria-hidden="true">📖</span>
+      <span className={s.badge2} aria-hidden="true">{n}/{PLACE_IDS.length}</span>
     </button>
   );
 }
