@@ -8,6 +8,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { play } from "@/lib/sound";
 import { useWorld } from "@/store/world";
 import { camRig } from "../input";
+import { isLiteGl } from "../recovery";
 import { useBonus } from "../passport/bonusStore";
 import { thinkWait, smooth } from "./anim";
 import { askMove } from "./aiClient";
@@ -72,7 +73,7 @@ export default function BaghChalGame({ pieces, reducedMotion }: { pieces: Pieces
   useEffect(() => {
     const el = gl.domElement;
     let down: { id: number; x: number; y: number; t: number } | null = null;
-    const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+    const coarse = isLiteGl() || (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
     const onDown = (e: PointerEvent) => {
       down = useBagh.getState().phase === "playing" ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null;
     };

@@ -1,6 +1,9 @@
 "use client";
 
-import { dprRange } from "./touchControls";
+import { glSettings, HEALTHY_MS, clearLossCount, isLiteGl, isTownLoss, registerLoss, savePos, sessionStore } from "./recovery";
+import { playerPos } from "./input";
+import { showFinal, showRecovering } from "./lostNote";
+import LiteChip from "./LiteChip";
 import * as THREE from "three";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -134,8 +137,11 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const [coarse] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
-  // step32: never below 1.0 (Lakhey stays crisp; the scene is cut elsewhere), capped at 1.5.
-  const [{ min: minDpr, max: maxDpr }] = useState(() => dprRange(coarse, typeof window !== "undefined" ? window.devicePixelRatio : 1));
+  // step47: after a graphics reset the town starts lite (read synchronously: shadows / gl / the composer are fixed at first mount).
+  const [lite] = useState(isLiteGl);
+  // step32: never below 1.0 (Lakhey stays crisp; the scene is cut elsewhere), capped at 1.5. Lite: exactly 1.
+  const [gs] = useState(() => glSettings(lite, coarse, typeof window !== "undefined" ? window.devicePixelRatio : 1));
+  const { min: minDpr, max: maxDpr } = gs.dpr;
   const [dpr, setDpr] = useState(maxDpr);
   // step21a: the adaptive-quality monitor only starts after the fly-in. During loading it measured the shader-compile
   // stalls as a slow machine, declined (bloom off + shadows off) and so re-linked EVERY program in the middle of the fly-in.
@@ -149,11 +155,11 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
   // ?tm=aces|agx|neutral: compare tone mappers (debug).
   const [tone, setTone] = useState<ToneName>(DEFAULT_TONE);
   const [exposure, setExposure] = useState(DEFAULT_EXPOSURE);
-  const [bloom, setBloom] = useState(!coarse);
+  const [bloom, setBloom] = useState(gs.bloom);
   // ?perf=off disables adaptive quality (used by the headless screenshot check).
-  const [adaptive, setAdaptive] = useState(true);
+  const [adaptive, setAdaptive] = useState(gs.adaptive);
   // Living screens play demo clips on desktop only; ?perf=low (or a phone) keeps posters.
-  const [liveVideo, setLiveVideo] = useState(!coarse);
+  const [liveVideo, setLiveVideo] = useState(gs.liveVideo);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const perf = q.getAll("perf");
@@ -172,40 +178,34 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
   return (
     <KeyboardControls map={KEY_MAP}>
       <Canvas
-        shadows="percentage"
+        shadows={gs.shadows ? "percentage" : false}
         dpr={dpr}
         camera={{ fov: 45, near: 0.5, far: 280, position: [0, 11, 18] }}
-        gl={{ antialias: !bloom, powerPreference: "high-performance" }}
+        gl={{ antialias: gs.antialias && !bloom, powerPreference: gs.powerPreference }}
         style={{ touchAction: "none" }}
         onCreated={({ gl }) => {
           // When the browser kills the GPU (low memory, driver reset) the scene goes black while the HTML UI stays.
-          // Three/postprocessing rarely come back cleanly, so show a short note and reload the page once.
+          // Recovery (step47): reload in light mode, up to 2 times per session; the 3rd loss shows a useful final note.
           const el = gl.domElement;
           el.addEventListener("webglcontextlost", (e) => {
-            // Leaving the town (e.g. to /recruiter) disposes the renderer on purpose: the canvas is already
-            // detached, or the route has changed. That is not a crash, so say nothing.
-            if (!el.isConnected || !window.location.pathname.startsWith("/town")) return;
+            // Leaving the town (e.g. to /recruiter) disposes the renderer on purpose: not a crash, say nothing.
+            if (!isTownLoss(el.isConnected, window.location.pathname)) return;
             e.preventDefault();
             if (document.getElementById("gl-lost")) return;
-            const n = document.createElement("div");
-            n.id = "gl-lost";
-            n.textContent = "Your browser reset the 3D graphics. Reloading the town…";
-            n.style.cssText =
-              "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9999;background:#120c08;color:#f5e6c8;font:600 18px system-ui,sans-serif;text-align:center;padding:24px";
-            document.body.appendChild(n);
-            let reloaded = false;
-            try {
-              reloaded = sessionStorage.getItem("gl-lost-reload") === "1";
-              sessionStorage.setItem("gl-lost-reload", "1");
-            } catch {}
-            if (reloaded) n.textContent = "The 3D graphics stopped. Close other heavy tabs or apps, then refresh this page.";
-            else window.setTimeout(() => window.location.reload(), 1500);
+            const store = sessionStore();
+            const loss = registerLoss(store);
+            savePos(store, playerPos.x, playerPos.z);
+            if (loss.action === "reload-lite") {
+              showRecovering();
+              window.setTimeout(() => window.location.reload(), 1500);
+            } else {
+              showFinal(() => {
+                clearLossCount(sessionStore());
+                window.location.reload(); // the lite flag is already set
+              });
+            }
           });
-          window.setTimeout(() => {
-            try {
-              sessionStorage.removeItem("gl-lost-reload"); // a healthy minute clears the one-reload guard
-            } catch {}
-          }, 60000);
+          window.setTimeout(() => clearLossCount(sessionStore()), HEALTHY_MS); // a healthy minute clears the count, never the lite flag
         }}
         aria-label="Interactive 3D portfolio world: a Newari heritage square. Click or tap the ground to walk."
       >
@@ -221,15 +221,15 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
             }}
           />
         )}
-        <ThemeDriver reducedMotion={reducedMotion} hiShadow={!coarse} />
+        <ThemeDriver reducedMotion={reducedMotion} hiShadow={gs.hiShadow} />
         <Sky />
         <Weather reducedMotion={reducedMotion} lite={!liveVideo} />
         <Suspense fallback={null}>
           <Town />
-          <Island lite={coarse} reducedMotion={reducedMotion} />
-          <SkyTemples lite={coarse} />
+          <Island lite={gs.propsLite} reducedMotion={reducedMotion} />
+          <SkyTemples lite={gs.propsLite} />
           <Places />
-          <Props lite={coarse} reducedMotion={reducedMotion || !liveVideo} />
+          <Props lite={gs.propsLite} reducedMotion={reducedMotion || !liveVideo} />
           <Ghar photo={aboutPhoto} />
           <HireLantern reducedMotion={reducedMotion} />
           <Rings reducedMotion={reducedMotion} />
@@ -241,10 +241,10 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
           <WheelLabels />
           <Threads reducedMotion={reducedMotion} />
           <Guestbook reducedMotion={reducedMotion || !liveVideo} />
-          <Pottery reducedMotion={reducedMotion} lite={coarse || !liveVideo} />
+          <Pottery reducedMotion={reducedMotion} lite={gs.propsLite || !liveVideo} />
           <CinemaCamera reducedMotion={reducedMotion} />
           <Player characters={characters} reducedMotion={reducedMotion} />
-          <BaghChal reducedMotion={reducedMotion} lite={coarse || !liveVideo} />
+          <BaghChal reducedMotion={reducedMotion} lite={gs.propsLite || !liveVideo} />
           <Robot reducedMotion={reducedMotion} />
           <Warmup characters={characters} />
         </Suspense>
@@ -252,6 +252,7 @@ export default function World({ characters, thumbs, posters = [], aboutPhoto = n
         <Stats />
         <Exposure value={exposure} />
       </Canvas>
+      <LiteChip />
     </KeyboardControls>
   );
 }

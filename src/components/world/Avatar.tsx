@@ -10,6 +10,7 @@ import { AVATAR_HEIGHT, characterById, GAIT_CLIPS, gaitCycleRate, type Character
 import { avatarMotion, RUN_SPEED, WALK_SPEED } from "./input";
 import { applyLookdev, releaseLookdev } from "./lookdev";
 import { useWorld } from "@/store/world";
+import { isLiteGl, isRecoveryLoad } from "./recovery";
 import { createDanceAura, createDanceFlag, prewarmDance, type DanceAura, type DanceFlag } from "./dance/danceFx";
 import { FLAG_HIDE_BEFORE_END, FLAG_SHOW_FROM, HAND_BONE_RE } from "./dance/danceMath";
 import { danceSound } from "@/lib/sound/dance";
@@ -322,7 +323,7 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
   useEffect(() => {
     const f = fx.current;
     f.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    f.lite = window.matchMedia("(pointer: coarse)").matches || new URLSearchParams(window.location.search).getAll("perf").includes("low");
+    f.lite = isLiteGl() || window.matchMedia("(pointer: coarse)").matches || new URLSearchParams(window.location.search).getAll("perf").includes("low");
     let hand: THREE.Object3D | null = null;
     scene.traverse((o) => {
       if (!hand && (o as THREE.Bone).isBone && HAND_BONE_RE.test(o.name)) hand = o;
@@ -431,12 +432,12 @@ function CharacterModel({ url, gait, idleRelax, idleArmDown }: { url: string; ga
       });
       s.danceSeq = world.danceSeq;
       // Dance when spawned by a pick (spawnSeq > 0), not when there's no choice yet.
-      if (world.spawnSeq > 0) s.danceSeq = -1;
+      if (world.spawnSeq > 0 && !isRecoveryLoad) s.danceSeq = -1;
     }
 
     // Dance emote (G / button) or a fresh spawn.
     const gPressed = world.danceSeq !== s.danceSeq;
-    const wantDance = gPressed || world.spawnSeq !== s.spawnSeq;
+    const wantDance = gPressed || (world.spawnSeq !== s.spawnSeq && !isRecoveryLoad);
     s.danceSeq = world.danceSeq;
     s.spawnSeq = world.spawnSeq;
     if (gPressed && s.dancing && world.spawnSeq === s.spawnSeq) {

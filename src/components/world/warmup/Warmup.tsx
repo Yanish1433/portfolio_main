@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useWorld } from "@/store/world";
+import { isLiteGl } from "../recovery";
 import * as THREE from "three";
 import { prewarmDance } from "../dance/danceFx";
 import { prewarmPottery } from "../pottery/potteryWarm";
@@ -31,7 +32,7 @@ function hiddenAtLoad() {
  */
 function usesComposer(): boolean {
   if (typeof window === "undefined") return true;
-  return !(window.matchMedia("(pointer: coarse)").matches || new URLSearchParams(window.location.search).get("bloom") === "off");
+  return !(isLiteGl() || window.matchMedia("(pointer: coarse)").matches || new URLSearchParams(window.location.search).get("bloom") === "off");
 }
 
 export default function Warmup({ characters = [] }: { characters?: string[] }) {

@@ -12,6 +12,7 @@ import { potteryCam, potteryCamBusy } from "./pottery/potteryCam";
 import { WHEEL } from "./pottery/layout";
 import { avatarMotion, camRig, joystick, navPath, playerPos, pointerClaim, RUN_SPEED, WALK_SPEED, worldControl } from "./input";
 import { SPAWN, zones } from "./zones";
+import { isRecoveryLoad, nearestWalkable, takeResumePos } from "./recovery";
 import { STANDS } from "./halls/layout";
 import { WORKSHOP_CAM_RING } from "./halls/workshopLayout";
 import {
@@ -239,7 +240,7 @@ export default function Player({ characters, reducedMotion }: { characters: Char
   /** Every visit: the camera starts high above the island and glides down. Any click / key / touch skips it. */
   const startFly = () => {
     const search = window.location.search;
-    if (!shouldFlyIn({ reducedMotion, search })) return;
+    if (isRecoveryLoad || !shouldFlyIn({ reducedMotion, search })) return;
     const f = s.current.fly;
     f.on = true;
     f.t = -0.3; // 0.3 s of near-still camera first: a last hitch at the hand-over is invisible
@@ -352,7 +353,11 @@ export default function Player({ characters, reducedMotion }: { characters: Char
   useEffect(
     () =>
       useWorld.subscribe((st, prev) => {
-        if (st.spawnSeq !== prev.spawnSeq) placeRef.current(SPAWN[0], SPAWN[1], 0);
+        if (st.spawnSeq !== prev.spawnSeq) {
+          const back = takeResumePos(); // step47: after a graphics reset, return to where the visitor was
+          const at = back && nearestWalkable(back[0], back[1], (x, z) => blockedAt(x, z));
+          placeRef.current(at ? at[0] : SPAWN[0], at ? at[1] : SPAWN[1], 0);
+        }
       }),
     [],
   );

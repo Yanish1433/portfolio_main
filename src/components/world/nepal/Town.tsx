@@ -4,6 +4,7 @@
 // are also exported as standalone components for reuse (see <KitPiece/>).
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { isLiteGl } from "../recovery";
 import {
   BELL,
   COURTYARD,
@@ -89,7 +90,7 @@ export function townTrees(): Placed[] {
 function TownLeaves() {
   const geo = useMemo(() => {
     const g = leafGeometry(townTrees());
-    if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) g.setDrawRange(0, Math.floor((g.index!.count / 6) * 0.55) * 6);
+    if (isLiteGl() || (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches)) g.setDrawRange(0, Math.floor((g.index!.count / 6) * 0.55) * 6);
     return g;
   }, []);
   useEffect(() => () => geo.dispose(), [geo]);
@@ -115,7 +116,7 @@ function buildWall(P: Parts, A: Anchors) {
   const mid = WALL_MID;
   const thick = WALL.outer - WALL.inner;
   // small screens: no flag strings, a pilaster on every other boundary
-  const lite = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const lite = isLiteGl() || (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
   const rnd = seeded(2121);
   const flagCols = ["#2f6fd0", "#f4f1e8", "#d23a2e", "#3f9a4c", "#f2c01c"];
   let pil = 0;

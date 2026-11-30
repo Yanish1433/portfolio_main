@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { getEnvironment } from "./nepal/materials";
 import { charAnisotropy } from "./touchControls";
+import { isLiteGl } from "./recovery";
 
 /** One shared uniforms object for every character material's rim term. */
 export const charRim = {
@@ -53,7 +54,7 @@ function addRim(mat: THREE.MeshStandardMaterial) {
   mat.customProgramCacheKey = () => "charRim";
 }
 
-const coarsePointer = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+const coarsePointer = () => isLiteGl() || (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
 
 function sharpen(mat: THREE.Material, anisotropy: number) {
   for (const v of Object.values(mat)) {

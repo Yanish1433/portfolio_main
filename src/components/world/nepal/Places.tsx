@@ -9,6 +9,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { PAGODA, CHAUTARI, MARKET, POND } from "../zones";
 import { LABELS } from "./labels";
+import { isLiteGl } from "../recovery";
 import { drawBilingual, loadLabelFonts } from "./LabelSprites";
 import { createLeafDepthMaterial, getMaterials } from "./materials";
 import { chautariLeaves, POND_SPOUT, POND_WATER, POND_WATER_Y } from "./placesGeo";
@@ -117,7 +118,7 @@ function Water() {
 // ------------------------------------------------------------------ peepal leaves
 
 /** Phones / lite devices draw only the first part of the card list (cards are in random order, so it thins evenly). */
-export const liteLeaves = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+export const liteLeaves = () => isLiteGl() || (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
 
 function Leaves() {
   const geo = useMemo(() => {

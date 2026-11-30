@@ -1,4 +1,5 @@
 // step39: pure rules for the guided welcome (no React, no three): when it may start, where it sits on phones, storage flags.
+import { isLiteGl } from "../recovery";
 import { PHONE_MAX_W, TAP_MIN, phoneRects, type Rect } from "../touchControls";
 
 export const ONBOARD_KEY = "onboarded-v2"; // step42: bumped so returning visitors see the new short tutorial once
@@ -151,10 +152,15 @@ export function deskRects(vw: number, vh: number): Rect[] {
   ];
 }
 
+/** step47: the ⚡ Light mode chip: under the ❓ on desktop, right of it on phones (LiteChip.tsx has the same CSS). */
+export const liteChipRect = (phone: boolean): Rect => (phone ? { id: "lite-chip", x: 124, y: 12, w: 120, h: 44 } : { id: "lite-chip", x: 16, y: 120, w: 120, h: 44 });
+
 /** Which fixed-UI model applies (the pills collapse behind ⋯ up to 1100 px, like phone.css), with the Help button. */
 export function hudRects(vw: number, vh: number): Rect[] {
   const help: Rect = { id: "help-btn", x: 68, y: 12, w: 44, h: 44 }; // right of the ⋯ button
-  return vw <= 1100 || vh <= 500 ? [...phoneRects(vw, vh), help] : deskRects(vw, vh);
+  const phone = vw <= 1100 || vh <= 500;
+  const chip = isLiteGl() ? [liteChipRect(phone)] : []; // step47: the ⚡ Light mode chip exists only while the town runs lite
+  return phone ? [...phoneRects(vw, vh), help, ...chip] : [...deskRects(vw, vh), ...chip];
 }
 
 /** The cut-out in the scrim: the target plus a little padding. */
