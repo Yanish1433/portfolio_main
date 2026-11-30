@@ -7,6 +7,7 @@
 // - role="dialog" + aria-modal, focus trap, Esc / the close button call onClose, focus returns to
 //   whatever opened it. Any other <video> on the page is paused while it is open.
 // Pure: no store, no content imports (so Recruiter Mode loads it lazily without the 3D bundle).
+import { useTouchOnly } from "@/lib/device/touch";
 import { useEffect, useId, useRef, useState } from "react";
 import { btnClass, cardClass, LINK_ARROW, pillClass, useInk, wellClass } from "@/components/book";
 import { isRealLink } from "@/components/recruiter/links";
@@ -72,6 +73,7 @@ function Stills({ p }: { p: VideoProject }) {
 }
 
 export default function ProjectVideo({ project: p, onClose }: { project: VideoProject; onClose: () => void }) {
+  const touch = useTouchOnly();
   const root = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -138,8 +140,8 @@ export default function ProjectVideo({ project: p, onClose }: { project: VideoPr
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close video (Esc)"
-          title="Close (Esc)"
+          aria-label={touch ? "Close video" : "Close video (Esc)"}
+          title={touch ? "Close" : "Close (Esc)"}
           className={pillClass("shrink-0")}
         >
           <span aria-hidden="true" className="text-lg leading-none">✕</span>

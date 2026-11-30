@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { phoneRects, type Rect } from "../touchControls";
 import { holeRect, isPhoneLayout, placeCard, ringMode, type Side } from "./rules";
+import { matchTouchOnly } from "@/lib/device/touch";
 import { useOnboarding } from "./store";
 import c from "./coach.module.css";
 
@@ -12,13 +13,15 @@ export interface View {
   vw: number;
   vh: number;
   coarse: boolean;
+  /** touch-only (no hover): choose phone WORDS by this, never by width */
+  touch: boolean;
   reduced: boolean;
 }
 
 export function useView(): View | null {
   const [view, setView] = useState<View | null>(null);
   useEffect(() => {
-    const measure = () => setView({ vw: window.innerWidth, vh: window.innerHeight, coarse: window.matchMedia("(pointer: coarse)").matches, reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+    const measure = () => setView({ vw: window.innerWidth, vh: window.innerHeight, coarse: window.matchMedia("(pointer: coarse)").matches, touch: matchTouchOnly(), reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);

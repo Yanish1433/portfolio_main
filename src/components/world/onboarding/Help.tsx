@@ -8,7 +8,7 @@ import { useBagh } from "../baghchal/store";
 import { play } from "@/lib/sound";
 import { Coach, targetExists, useView } from "./Coach";
 import { visibleRows } from "./rules";
-import { FEATURES, replayOnboarding } from "./steps";
+import { FEATURES, featureName, replayOnboarding } from "./steps";
 import { useHelp } from "./store";
 import c from "./coach.module.css";
 
@@ -82,8 +82,8 @@ function Panel() {
               {f.icon}
             </span>
             <span className={c.what}>
-              <span className={c.name}>{f.name}</span>
-              <span className={c.desc}>{view.coarse ? f.phone : f.desktop}</span>
+              <span className={c.name}>{featureName(f, view.touch)}</span>
+              <span className={c.desc}>{view.touch ? f.phone : f.desktop}</span>
             </span>
             <button type="button" className={`${c.btn} ${c.primary}`} onClick={() => {
                 f.onShow?.();
@@ -127,9 +127,9 @@ function ShowMe({ id }: { id: string }) {
   const done = () => useHelp.setState({ coach: null });
   return (
     <Coach
-      label={`Show me: ${f.name}`}
-      title={`${f.icon} ${f.name}`}
-      text={view.coarse ? f.phone : f.desktop}
+      label={`Show me: ${featureName(f, view.touch)}`}
+      title={`${f.icon} ${featureName(f, view.touch)}`}
+      text={view.touch ? f.phone : f.desktop}
       targets={f.target}
       buttons={[{ label: "Got it", primary: true, onClick: done }]}
       onPress={done}

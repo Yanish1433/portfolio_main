@@ -2,6 +2,7 @@
 
 // Time-of-day control: a pill showing the time; click it for a minute slider + quick chips.
 // Dragging updates the world live (themeState.minutes is read per frame); the choice is saved on release.
+import { useTouchOnly } from "@/lib/device/touch";
 import { useEffect, useRef, useState } from "react";
 import { isTypingTarget, useWorld } from "@/store/world";
 import { QUICK_TIMES, formatTime, timeIcon } from "../nepal/timeLook";
@@ -11,6 +12,7 @@ import FlowToggle from "@/lib/time/FlowToggle";
 const STEP = 15;
 
 export default function TimeDial() {
+  const touch = useTouchOnly();
   const minutes = useWorld((s) => s.minutes);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -55,8 +57,8 @@ export default function TimeDial() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         data-tour="time"
-        aria-label={`Time of day, ${formatTime(minutes)}. Change it (N: day or night)`}
-        title="Time of day (N)"
+        aria-label={touch ? `Time of day, ${formatTime(minutes)}. Change it` : `Time of day, ${formatTime(minutes)}. Change it (N: day or night)`}
+        title={touch ? "Time of day" : "Time of day (N)"}
         className={pillClass("h-10 gap-1.5")}
       >
         <span aria-hidden="true">{timeIcon(minutes)}</span>

@@ -14,15 +14,28 @@ export function barValue(loaded: number, total: number, prev: number, ready: boo
   return Math.round(v * 100);
 }
 
+// Index 0 is shown before the page knows the device (server render), so it has no key or click words.
 export const TIPS = [
+  "Tip: stand on a glowing ring to open its place",
   "Tip: press V for eagle view",
   "Tip: click the glowing lantern to say hello",
   "Tip: tap the ground to walk, or use WASD",
-  "Tip: stand on a glowing ring to open its place",
   "Tip: press R to reset the camera",
 ];
 
-export const tipAt = (i: number): string => TIPS[((i % TIPS.length) + TIPS.length) % TIPS.length];
+/** The same tips in touch words (same order). */
+export const TIPS_TOUCH = [
+  "Tip: stand on a glowing ring to open its place",
+  "Tip: tap the eagle button for a sky view",
+  "Tip: tap the glowing lantern to say hello",
+  "Tip: tap the ground to walk, or drag the joystick",
+  "Tip: tap the reset button to bring the camera back",
+];
+
+export const tipAt = (i: number, touch = false): string => {
+  const list = touch ? TIPS_TOUCH : TIPS;
+  return list[((i % list.length) + list.length) % list.length];
+};
 
 /** The step line under the title, following the real progress (100 = the welcome line). */
 export const STEPS = [

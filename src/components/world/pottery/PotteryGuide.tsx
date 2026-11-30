@@ -91,7 +91,7 @@ export default function PotteryGuide() {
   const step = GUIDE_STEPS[i];
   const copy = GUIDE_COPY[step];
   const short = view.vh <= 500;
-  const phone = view.coarse || view.vw <= 700;
+  const phone = view.touch; // step46: words follow the device (touch-only), not the width
   const text = phone ? copy.phone : copy.desktop;
   const skip = () => {
     finishGuide();

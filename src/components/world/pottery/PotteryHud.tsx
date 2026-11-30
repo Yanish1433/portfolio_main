@@ -2,9 +2,11 @@
 
 // The game's on-screen controls (book-kit look): shaping hints + "Fire it!", the firing line, and the result card.
 import { btnClass, cardClass, LINK_ARROW, pillClass } from "@/components/book";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTouchOnly } from "@/lib/device/touch";
 import { potteryCtl, usePottery, usePotteryGuide } from "./potteryStore";
 import { potteryCam } from "./potteryCam";
+import { potterySideCard } from "./sideCard";
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -14,11 +16,20 @@ export default function PotteryHud() {
   const band = usePottery((s) => s.band);
   const guide = usePotteryGuide((s) => s.showing);
   const card = useRef<HTMLDivElement>(null);
+  const touch = useTouchOnly();
+  const [side, setSide] = useState(false);
+  useEffect(() => {
+    const on = () => setSide(potterySideCard(window.innerWidth, window.innerHeight));
+    on();
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
   // step45: how tall the HUD card is (from the screen bottom): phones frame the clay above it
   useEffect(() => {
     const el = card.current;
     const measure = () => {
-      potteryCam.hudPx = el ? Math.max(0, window.innerHeight - el.getBoundingClientRect().top) : 0;
+      // a side card leaves the bottom free: the close-up needs no bottom room for it
+      potteryCam.hudPx = el && !side ? Math.max(0, window.innerHeight - el.getBoundingClientRect().top) : 0;
     };
     measure();
     const ro = el && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
@@ -29,17 +40,17 @@ export default function PotteryHud() {
       window.removeEventListener("resize", measure);
       potteryCam.hudPx = 0;
     };
-  }, [phase, guide]);
+  }, [phase, guide, side]);
 
   return (
     <div className="pointer-events-none flex w-full justify-center" onPointerDown={stop} onPointerUp={stop} onClick={stop}>
       {phase === "shape" && (
-        <div ref={card} data-hud="pottery-hud" className={cardClass("pointer-events-auto w-full max-w-md !p-3 text-center")} role="group" aria-label="Pottery wheel">
+        <div ref={card} data-hud="pottery-hud" className={cardClass(`pointer-events-auto !p-3 text-center ${side ? "fixed left-4 top-1/2 z-20 w-60 -translate-y-1/2" : "w-full max-w-md"}`)} role="group" aria-label="Pottery wheel">
           <p className="text-sm font-semibold [@media(max-height:500px)]:hidden">Shape your pot 🏺</p>
           {!guide && <p className="mt-1 text-xs opacity-80">
-            {band === null ? "Drag the clay: right = wider, left = narrower, up = taller." : `Height band ${band + 1} of 12 selected. ← → wider / narrower · Shift+↑↓ taller / shorter.`}
+            {band === null ? "Drag the clay: right = wider, left = narrower, up = taller." : touch ? `Height band ${band + 1} of 12 selected.` : `Height band ${band + 1} of 12 selected. ← → wider / narrower · Shift+↑↓ taller / shorter.`}
           </p>}
-          {!guide && <p className="mt-0.5 hidden text-[11px] opacity-60 sm:block">Keys: ↑ ↓ pick a height · ← → shape it · Enter fires · Esc leaves</p>}
+          {!guide && !touch && <p className="mt-0.5 hidden text-[11px] opacity-60 sm:block">Keys: ↑ ↓ pick a height · ← → shape it · Enter fires · Esc leaves</p>}
           <div className="mt-2 flex justify-center gap-2">
             <button type="button" data-tour="pot-fire" className={btnClass(true)} onClick={() => potteryCtl.fire?.()}>
               Fire it! 🔥

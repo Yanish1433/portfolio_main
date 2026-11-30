@@ -11,6 +11,7 @@ import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, 
 import type { HTMLAttributes, InputHTMLAttributes, ReactNode, RefObject, TextareaHTMLAttributes, ButtonHTMLAttributes, PointerEvent as RPointerEvent } from "react";
 import { pointerClaim } from "@/components/world/input";
 import { play } from "@/lib/sound";
+import { useTouchOnly } from "@/lib/device/touch";
 import { isTypingTarget, useWorld } from "@/store/world";
 import { inkPlan, nextIndex, pageLabel, pageView, viewStart } from "./paginate";
 import s from "./book.module.css";
@@ -149,9 +150,11 @@ type Turn = { from: number; to: number; dir: 1 | -1 };
 const TURN_MS = 520;
 
 export const BookPanel = forwardRef<HTMLDivElement, PanelProps>(function BookPanel(
-  { night = false, ne, kind, onClose, closeLabel = "Close (Esc)", pages, children, bookKey, className, ...rest },
+  { night = false, ne, kind, onClose, closeLabel: closeLabelProp, pages, children, bookKey, className, ...rest },
   ref,
 ) {
+  const touch = useTouchOnly();
+  const closeLabel = closeLabelProp ?? (touch ? "Close" : "Close (Esc)");
   const list = pages ?? [children];
   const count = list.length;
   const wide = useWide();

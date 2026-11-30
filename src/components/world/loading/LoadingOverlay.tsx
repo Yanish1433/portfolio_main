@@ -7,6 +7,7 @@ import { useProgress } from "@react-three/drei";
 import { useWorld } from "@/store/world";
 import { todAt } from "@/lib/time/clock";
 import { LoadingArt } from "./LoadingArt";
+import { useTouchOnly } from "@/lib/device/touch";
 import { barValue, tipAt, TIPS } from "./progress";
 
 export default function LoadingOverlay() {
@@ -21,6 +22,7 @@ export default function LoadingOverlay() {
   });
 
   const [tip, setTip] = useState(0);
+  const touch = useTouchOnly();
   const [gone, setGone] = useState(false);
 
   // Tips rotate client-side only (the server render always shows the first one).
@@ -37,5 +39,5 @@ export default function LoadingOverlay() {
   }, [ready]);
 
   if (gone) return null;
-  return <LoadingArt pct={pct} tip={tipAt(tip)} fading={ready} tod={todAt(minutes)} />;
+  return <LoadingArt pct={pct} tip={tipAt(tip, touch)} fading={ready} tod={todAt(minutes)} />;
 }

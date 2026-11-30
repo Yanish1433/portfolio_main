@@ -2,6 +2,8 @@
 
 // Walking up to the Ghar opens its panel; walking away closes it. The robot introduces the owner
 // on the first visit per session, and a hint shows on the first approach.
+import { hintWrapClass } from "../hintSlot";
+import { useZoneHint } from "../hintStore";
 import { useEffect, useState } from "react";
 import { profile } from "@/content/profile";
 import { ABOUT_INFO, useWorld } from "@/store/world";
@@ -61,16 +63,17 @@ export function GharHint() {
   }, []);
   const hidden = useWorld((s) => !!s.cinema || !!s.info);
   const on = show && !hidden;
+  useZoneHint(on);
   // free the top-centre slot again as soon as the panel opens
   useEffect(() => {
     if (hidden) useWorld.getState().setGharHint(false);
   }, [hidden]);
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4 transition-opacity duration-500 sm:top-4 ${on ? "opacity-100" : "opacity-0"}`}
+      className={hintWrapClass(on)}
       aria-hidden={!on}
     >
-      <p className="max-w-[min(34rem,calc(100vw-32px))] rounded-2xl bg-[#5a3d33]/85 px-4 py-2 text-center text-sm text-white shadow" role="status">
+      <p data-hint-pill className="max-w-[min(34rem,calc(100vw-32px))] rounded-2xl bg-[#5a3d33]/85 px-4 py-2 text-center text-sm text-white shadow" role="status">
         {gharHint(profile.name)}
       </p>
     </div>

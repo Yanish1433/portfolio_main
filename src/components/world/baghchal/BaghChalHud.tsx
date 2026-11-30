@@ -148,7 +148,7 @@ function PlayingHud({ tier, vw, vh }: { tier: LayoutTier; vw: number; vh: number
       <Stats compact={false} />
       {note && <p className="text-xs italic">{note}</p>}
       <Actions vertical />
-      <p className="text-[11px] opacity-70">Esc closes it; your game waits for you.</p>
+      <p className="text-[11px] opacity-70"><span className="[@media(hover:none)_and_(pointer:coarse)]:hidden">Esc closes it; </span><span className="hidden [@media(hover:none)_and_(pointer:coarse)]:inline">Tap Close to leave; </span>your game waits for you.</p>
     </div>
   );
 }

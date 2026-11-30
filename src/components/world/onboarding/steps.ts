@@ -82,6 +82,8 @@ export interface Feature {
   id: string;
   icon: string;
   name: string;
+  /** Touch-only wording of the name (no key letters); defaults to `name`. */
+  phoneName?: string;
   /** The row's one-line description (also the Show me card text; `phone` is the touch wording). */
   desktop: string;
   phone: string;
@@ -94,7 +96,7 @@ export interface Feature {
 }
 
 export const FEATURES: Feature[] = [
-  { id: "dance", icon: "💃", name: "Dance with Lakhey (G)", desktop: "Press G, or click Dance, and Lakhey dances.", phone: "Tap 💃 and Lakhey dances.", target: ['[data-tour="dance-phone"]', '[data-tour="dance"]'] },
+  { id: "dance", icon: "💃", name: "Dance with Lakhey (G)", phoneName: "Dance with Lakhey", desktop: "Press G, or click Dance, and Lakhey dances.", phone: "Tap 💃 and Lakhey dances.", target: ['[data-tour="dance-phone"]', '[data-tour="dance"]'] },
   {
     id: "bagh",
     icon: "🐯",
@@ -104,10 +106,10 @@ export const FEATURES: Feature[] = [
     target: [],
   },
   { id: "notes", icon: "✍", name: "Leave a note", desktop: "Write a note for the next visitor.", phone: "Write a note for the next visitor.", target: ['[data-tour="notes"]'], needsTarget: true },
-  { id: "eagle", icon: "🦅", name: "Eagle view (V) / 360° (O)", desktop: "Fly up to see the whole island. 360° spins it slowly.", phone: "Fly up to see the whole island. 🔄 spins it slowly.", target: ['[data-tour="spin-phone"]', '[data-tour="eagle"]'] },
+  { id: "eagle", icon: "🦅", name: "Eagle view (V) / 360° (O)", phoneName: "Eagle view / 360°", desktop: "Fly up to see the whole island. 360° spins it slowly.", phone: "Fly up to see the whole island. 🔄 spins it slowly.", target: ['[data-tour="spin-phone"]', '[data-tour="eagle"]'] },
   { id: "tour", icon: "🧭", name: "Quick tour (about a minute)", desktop: "Lakhey walks you past every place.", phone: "Lakhey walks you past every place.", target: ['[data-tour="quicktour"]'] },
   { id: "time", icon: "🌙", name: "Change the time", desktop: "Slide the clock to see day, dusk and night.", phone: "Slide the clock to see day, dusk and night.", target: ['[data-tour="time"]'] },
-  { id: "map", icon: "🗺", name: "Map (M)", desktop: "The map shows where you are and every place.", phone: "The map shows where you are and every place.", target: ['[data-tour="map-phone"]', '[data-tour="map"]'] },
+  { id: "map", icon: "🗺", name: "Map (M)", phoneName: "Map", desktop: "The map shows where you are and every place.", phone: "The map shows where you are and every place.", target: ['[data-tour="map-phone"]', '[data-tour="map"]'] },
   {
     id: "pottery",
     icon: "🏺",
@@ -120,5 +122,8 @@ export const FEATURES: Feature[] = [
   { id: "goto", icon: "👣", name: "Go to…", desktop: "Pick a place and the golden footprints lead you there.", phone: "Pick a place and the golden footprints lead you there.", target: GO },
   { id: "passport", icon: "📖", name: "Passport", desktop: `Your stamp book: ${N} places, ${N} stamps.`, phone: `Your stamp book: ${N} places, ${N} stamps.`, target: PASSPORT },
 ];
+
+/** The row title for this device (key letters only on a keyboard device). */
+export const featureName = (f: Feature, touch: boolean) => (touch ? f.phoneName ?? f.name : f.name);
 
 export const replayOnboarding = () => window.dispatchEvent(new CustomEvent(REPLAY_EVENT));

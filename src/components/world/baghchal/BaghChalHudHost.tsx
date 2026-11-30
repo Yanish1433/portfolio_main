@@ -37,7 +37,7 @@ export default function BaghChalHudHost() {
     <>
       {phase === "off" && near && (
         <button type="button" data-hud="bagh-prompt" className={btnClass(true, "pointer-events-auto min-h-[44px] !px-4 text-sm")} onClick={() => bagh.open()}>
-          {resume ? "▶ Resume Bagh-Chal" : "▶ Play Bagh-Chal"} <span className="hidden opacity-70 sm:inline">(E)</span>
+          {resume ? "▶ Resume Bagh-Chal" : "▶ Play Bagh-Chal"} <span className="hidden opacity-70 sm:inline [@media(hover:none)_and_(pointer:coarse)]:!hidden">(E)</span>
         </button>
       )}
       {phase !== "off" && (

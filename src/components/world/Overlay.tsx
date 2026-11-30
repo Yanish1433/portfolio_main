@@ -1,5 +1,6 @@
 "use client";
 
+import { useTouchOnly } from "@/lib/device/touch";
 import TimeDial from "./time/TimeDial";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { worldControl } from "./input";
@@ -14,7 +15,7 @@ import { ctaState } from "./about/aboutView";
 import { runAction } from "./robot/actions";
 import { eduLine, NEXT_MILESTONE_TEXT } from "@/lib/robot/journey";
 import { JOURNEY } from "./journey";
-import { zoneById } from "./zones";
+import { zoneById, zonePrompt } from "./zones";
 import { LABELS } from "./nepal/labels";
 import { NAVIGATE_EVENT } from "./nepal/navigate";
 import type { CharacterId } from "./characters";
@@ -39,6 +40,11 @@ import Passport, { PassportButton, PassportPhoneButton } from "./passport/Passpo
 import Mission from "./passport/Mission";
 import { SoundToggle } from "@/lib/sound/SoundToggle";
 import "./phone.css";
+import { hintRightPad, hintTop, hintWrapClass } from "./hintSlot";
+import { genericHintsAllowed, useHintStore, useZoneHint } from "./hintStore";
+
+/** "Label (K)" on a keyboard device, plain "Label" on a touch-only one. */
+const keyed = (label: string, key: string, touch: boolean) => (touch ? label : `${label} (${key})`);
 import Onboarding from "./onboarding/Onboarding";
 import { useOnboarding } from "./onboarding/store";
 import HelpPanel, { HelpButton } from "./onboarding/Help";
@@ -140,6 +146,7 @@ function LoadingScreen() {
 }
 
 function ZoneCard() {
+  const touch = useTouchOnly();
   const router = useRouter();
   const activeZone = useWorld((s) => s.activeZone);
   const panelOpen = useWorld((s) => s.panelOpen);
@@ -247,7 +254,7 @@ function ZoneCard() {
           </ul>
         )}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs opacity-70">{zone.prompt}</span>
+          <span className="text-xs opacity-70">{zonePrompt(zone.prompt, touch)}</span>
           {isKiosk ? (
             <Link href={RECRUITER_HREF} className={button}>
               Open Recruiter mode
@@ -276,17 +283,64 @@ function Hint() {
   const loaded = useWorld((s) => s.loaded);
   const gharHint = useWorld((s) => s.gharHint);
   const potting = useWorld((s) => s.activeZone === "pottery" && s.panelOpen); // step45: the pottery guide card sits up here
+  const [gone, setGone] = useState(false);
+  const zoneHints = useHintStore((s) => s.zone);
+  const live = loaded && !moved && !gharHint && !potting && genericHintsAllowed(zoneHints);
+  // short landscape phones: show it 5 s, then fade out (reduced motion: just hide, no fade)
+  useEffect(() => {
+    if (!live || !window.matchMedia("(pointer: coarse) and (max-height: 500px)").matches) return;
+    const t = window.setTimeout(() => setGone(true), 5000);
+    return () => window.clearTimeout(t);
+  }, [live]);
   return (
-    <div
-      className={`pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4 transition-opacity duration-500 sm:top-4 ${
-        loaded && !moved && !gharHint && !potting ? "opacity-100" : "opacity-0"
-      }`}
-    >
-      <p className="rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-sm text-[#fbe9b7] shadow">
-        <span className="[@media(pointer:coarse)]:hidden">Click anywhere to walk</span>
-        <span className="hidden [@media(pointer:coarse)]:inline">Tap to walk · or drag your left thumb</span>
-        <span className="[@media(pointer:coarse)]:hidden"> · WASD / arrows to run, Shift to walk</span>
+    <div className={hintWrapClass(live && !gone, "motion-reduce:transition-none")}>
+      <p data-hint-pill className="rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-sm text-[#fbe9b7] shadow">
+        <span className="[@media(hover:none)_and_(pointer:coarse)]:hidden">Click anywhere to walk</span>
+        <span className="hidden [@media(hover:none)_and_(pointer:coarse)]:inline">Tap to walk · or drag your left thumb</span>
+        <span className="[@media(hover:none)_and_(pointer:coarse)]:hidden"> · WASD / arrows to run, Shift to walk</span>
       </p>
+    </div>
+  );
+}
+
+/** One slot for every top hint: its top edge follows the real bottom of the top-row buttons (measured, not a magic number),
+ *  and its right edge keeps off the minimap, so a hint never sits on a button, the minimap or another hint. */
+function HintSlot({ children }: { children: React.ReactNode }) {
+  const el = useRef<HTMLDivElement>(null);
+  const [pad, setPad] = useState(16);
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const SEL = '[data-hud="left-pills"],[data-hud="right-pills"],[data-hud="menu-button"],[data-hud="skill-filters"]';
+    let ro: ResizeObserver | null = null;
+    const measure = () => {
+      const bottoms: number[] = [];
+      document.querySelectorAll(SEL).forEach((b) => {
+        const r = b.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.top < 220) bottoms.push(r.bottom);
+      });
+      node.style.top = `${hintTop(bottoms)}px`;
+      setPad(hintRightPad(window.innerWidth));
+    };
+    const watch = () => {
+      ro?.disconnect();
+      document.querySelectorAll(SEL).forEach((b) => ro?.observe(b));
+      measure();
+    };
+    ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    const mo = new MutationObserver(watch); // the pills mount later (picker, folding behind the menu button)
+    mo.observe(node.parentElement ?? document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-hud"] });
+    watch();
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      mo.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  return (
+    <div ref={el} data-hud-hint-slot className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 pl-4" style={{ top: 64, paddingRight: pad }}>
+      {children}
     </div>
   );
 }
@@ -298,6 +352,7 @@ const CAM_HINT_MS = 6000;
 function CameraHint() {
   const [show, setShow] = useState(false);
   const ready = useWorld((s) => s.loaded && !!s.character && !s.pickerOpen && !s.cinema);
+  const allowed = genericHintsAllowed(useHintStore((s) => s.zone));
   useEffect(() => {
     if (!ready) return;
     try {
@@ -318,12 +373,12 @@ function CameraHint() {
   }, [ready]);
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 top-[7.5rem] z-10 flex justify-center px-4 transition-opacity duration-700 sm:top-16 ${show ? "opacity-100" : "opacity-0"}`}
-      aria-hidden={!show}
+      className={hintWrapClass(show && allowed)}
+      aria-hidden={!show || !allowed}
     >
-      <p className="rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-sm text-[#fbe9b7] shadow" role="status">
-        <span className="hidden [@media(pointer:coarse)]:inline">Two fingers to turn and zoom</span>
-        <span className="[@media(pointer:coarse)]:hidden">Drag to look around · scroll to zoom</span>
+      <p data-hint-pill className="rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-sm text-[#fbe9b7] shadow" role="status">
+        <span className="hidden [@media(hover:none)_and_(pointer:coarse)]:inline">Two fingers to turn and zoom</span>
+        <span className="[@media(hover:none)_and_(pointer:coarse)]:hidden">Drag to look around · scroll to zoom</span>
       </p>
     </div>
   );
@@ -333,13 +388,14 @@ function CameraHint() {
 function ResetViewButton() {
   const custom = useWorld((s) => s.viewCustom);
   const eagle = useWorld((s) => s.cameraMode === "eagle");
+  const touch = useTouchOnly();
   if (!custom && !eagle) return null;
   return (
     <button
       type="button"
       onClick={() => worldControl.resetView?.()}
-      aria-label="Reset view (R)"
-      title="Reset view (R)"
+      aria-label={keyed("Reset view", "R", touch)}
+      title={keyed("Reset view", "R", touch)}
       className={pillClass("h-10")}
     >
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -355,14 +411,15 @@ function ResetViewButton() {
 function EagleViewButton() {
   const eagle = useWorld((s) => s.cameraMode === "eagle");
   const toggle = useWorld((s) => s.toggleEagle);
+  const touch = useTouchOnly();
   return (
     <button
       type="button"
       onClick={toggle}
       data-tour="eagle"
-      aria-label="Eagle view (V)"
+      aria-label={keyed("Eagle view", "V", touch)}
       aria-pressed={eagle}
-      title="Eagle view (V)"
+      title={keyed("Eagle view", "V", touch)}
       className={pillClass(`h-11 min-w-11 justify-center sm:h-10 ${eagle ? "!brightness-150" : ""}`)}
     >
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -377,13 +434,14 @@ function EagleViewButton() {
 function Spin360Button() {
   const spin = useWorld((s) => s.cameraMode === "eagle" && s.eagleSpin);
   const toggle = useWorld((s) => s.toggleSpin);
+  const touch = useTouchOnly();
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label="360 degree view (O)"
+      aria-label={keyed("360 degree view", "O", touch)}
       aria-pressed={spin}
-      title="360° view (O)"
+      title={keyed("360° view", "O", touch)}
       className={pillClass(`h-11 min-w-11 justify-center sm:h-10 ${spin ? "!brightness-150" : ""}`)}
     >
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -400,9 +458,10 @@ function Spin360Hint() {
   const spin = useWorld((s) => s.cameraMode === "eagle" && s.eagleSpin);
   if (!spin) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[7.5rem] z-10 flex justify-center px-4 sm:top-16">
-      <p className="rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-sm text-[#fbe9b7] shadow" role="status">
-        360° view · drag to look around · Esc to exit
+    <div className={hintWrapClass(true)}>
+      <p data-hint-pill className="rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-sm text-[#fbe9b7] shadow" role="status">
+        <span className="[@media(hover:none)_and_(pointer:coarse)]:hidden">360° view · drag to look around · Esc to exit</span>
+        <span className="hidden [@media(hover:none)_and_(pointer:coarse)]:inline">360° view · drag to look around · tap 🔄 to exit</span>
       </p>
     </div>
   );
@@ -433,12 +492,13 @@ function HallHint() {
     };
   }, []);
   const hidden = useWorld((s) => !!s.cinema);
+  useZoneHint(show && !hidden);
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4 transition-opacity duration-500 sm:top-4 ${show && !hidden ? "opacity-100" : "opacity-0"}`}
+      className={hintWrapClass(show && !hidden)}
       aria-hidden={!show || hidden}
     >
-      <p className="max-w-[min(34rem,calc(100vw-32px))] rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-center text-sm text-[#fbe9b7] shadow" role="status">
+      <p data-hint-pill className="max-w-[min(34rem,calc(100vw-32px))] rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-4 py-2 text-center text-sm text-[#fbe9b7] shadow" role="status">
         Walk up to a screen to see a project. Tap <strong className="font-semibold text-[#ffe08a]">Watch demo</strong> to see it full screen.
       </p>
     </div>
@@ -461,6 +521,7 @@ function AvatarControls() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const touch = useTouchOnly();
   if (!character) return null;
   return (
     <div data-hud="left-pills" className="absolute left-4 top-4 z-20 flex items-center gap-2">
@@ -469,12 +530,12 @@ function AvatarControls() {
         className={`${pill} [@media(pointer:coarse)]:max-[480px]:hidden`}
         onClick={() => useWorld.getState().dance()}
         data-tour="dance"
-        aria-label={`${LABELS.ui.dance} (G)`}
-        title={`${LABELS.ui.dance} (G)`}
+        aria-label={keyed(LABELS.ui.dance, "G", touch)}
+        title={keyed(LABELS.ui.dance, "G", touch)}
       >
         <span aria-hidden="true">💃</span>
         <span className="hidden sm:inline">{LABELS.ui.dance}</span>
-        <kbd className="hidden rounded bg-black/10 px-1.5 text-xs sm:inline [@media(pointer:coarse)]:hidden">G</kbd>
+        <kbd className="hidden rounded bg-black/10 px-1.5 text-xs sm:inline [@media(hover:none)_and_(pointer:coarse)]:!hidden">G</kbd>
       </button>
       {!spin && <GuideMenu />}
       <GuestbookButton />
@@ -535,16 +596,16 @@ function PhoneActions() {
   return (
     <div data-hud="actions" className="ph-actions" role="group" aria-label="Actions">
       {follow && (
-        <button type="button" data-tour="dance-phone" onClick={() => useWorld.getState().dance()} aria-label={`${LABELS.ui.dance} (G)`}>
+        <button type="button" data-tour="dance-phone" onClick={() => useWorld.getState().dance()} aria-label={LABELS.ui.dance}>
           <span aria-hidden="true">💃</span>
         </button>
       )}
-      <button type="button" data-tour="spin-phone" onClick={toggleSpin} aria-label="360 degree view (O)" aria-pressed={spin}>
+      <button type="button" data-tour="spin-phone" onClick={toggleSpin} aria-label="360 degree view" aria-pressed={spin}>
         <span aria-hidden="true">🔄</span>
       </button>
       {follow && <PassportPhoneButton />}
       {follow && (
-        <button type="button" data-tour="map-phone" onClick={() => useWorld.getState().setMinimapBig(!useWorld.getState().minimapBig)} aria-label="Map (M)">
+        <button type="button" data-tour="map-phone" onClick={() => useWorld.getState().setMinimapBig(!useWorld.getState().minimapBig)} aria-label="Map">
           <span aria-hidden="true">🗺️</span>
         </button>
       )}
@@ -579,13 +640,16 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
       {/* The world HUD steps aside while a project video is open: invisible (so out of the tab order
           and the accessibility tree) but still mounted, so focus can return to "Watch demo". */}
       <div className={cinema ? "invisible contents" : "contents"} aria-hidden={cinema || undefined}>
-      {!baghOpen && !tourDue && <Hint />}
-      <HallHint />
-      {!tourDue && <CameraHint />}
-      <GharHint />
+      <HintSlot>
+        {!baghOpen && !tourDue && <Hint />}
+        <HallHint />
+        {!tourDue && <CameraHint />}
+        <GharHint />
+        <WheelHint />
+        <Spin360Hint />
+      </HintSlot>
       <AboutLogic />
       <ContactLogic />
-      <WheelHint />
       <SkillFilterBar />
       <PhoneMenu>
         <AvatarControls />
@@ -596,7 +660,6 @@ export default function Overlay({ characters, thumbs = [], posters = [], aboutPh
       {!spin360 && <PassportButton />}
       <Passport />
       <Mission />
-      <Spin360Hint />
       <Toast />
       <HelpButton />
       <HelpPanel />

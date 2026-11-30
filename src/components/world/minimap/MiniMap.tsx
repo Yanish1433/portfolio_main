@@ -4,6 +4,7 @@
 // ring with a gold mandala, a brass dharma-wheel compass that turns with the camera, brass coin icons for the places,
 // a red Lakhey arrow for you, and an unrolling scroll for the big map. The art is never redrawn per frame: a 100 ms tick
 // moves the arrow, turns the compass and eases --glow straight on DOM nodes (no React renders).
+import { useTouchOnly } from "@/lib/device/touch";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { isTypingTarget, useWorld } from "@/store/world";
 import { avatarMotion, camRig, playerPos } from "../input";
@@ -275,6 +276,7 @@ function Legend() {
 
 /** The big map: the paper unrolls from the top rod (~0.6 s; instant with reduced motion) and rolls back up on close. */
 function BigMap({ onClose }: { onClose: () => void }) {
+  const touch = useTouchOnly();
   const box = useRef<HTMLDivElement>(null);
   const roll = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
@@ -317,7 +319,7 @@ function BigMap({ onClose }: { onClose: () => void }) {
   return (
     <div className="s28-back" onClick={shut}>
       <div ref={box} role="dialog" aria-modal="true" aria-label="Map of the town" onKeyDown={onKey} onClick={(e) => e.stopPropagation()} className="s28-scroll" data-testid="big-scroll">
-        <button type="button" onClick={shut} aria-label="Close the map (Esc)" title="Close (Esc)" className="s28-x">
+        <button type="button" onClick={shut} aria-label={touch ? "Close the map" : "Close the map (Esc)"} title={touch ? "Close" : "Close (Esc)"} className="s28-x">
           ✕
         </button>
         <div className="s28-rod" />
@@ -330,7 +332,7 @@ function BigMap({ onClose }: { onClose: () => void }) {
               </div>
               <Legend />
               <p className="s28-legend" style={{ marginTop: 4 }}>
-                {CAPTION} · M or Esc to close
+                {CAPTION} · <span className="[@media(hover:none)_and_(pointer:coarse)]:hidden">M or Esc to close</span><span className="hidden [@media(hover:none)_and_(pointer:coarse)]:inline">tap ✕ to close</span>
               </p>
               <Flags />
             </div>
@@ -343,6 +345,7 @@ function BigMap({ onClose }: { onClose: () => void }) {
 }
 
 export default function MiniMap() {
+  const touch = useTouchOnly();
   const loaded = useWorld((s) => s.loaded);
   const character = useWorld((s) => !!s.character);
   const pickerOpen = useWorld((s) => s.pickerOpen);
@@ -400,7 +403,7 @@ export default function MiniMap() {
           type="button"
           onClick={() => setBig(true)}
           data-tour="map"
-          aria-label="Open big map (M)"
+          aria-label={touch ? "Open big map" : "Open big map (M)"}
           className="ph-map-btn mt-1.5 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border-2 border-[#c9a227] bg-[#3e2416] px-2 text-[12px] font-semibold text-[#fbe9b7] focus:outline-none focus-visible:ring-2 focus-visible:ring-white min-[641px]:min-h-9"
         >
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

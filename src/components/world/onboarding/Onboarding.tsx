@@ -137,8 +137,8 @@ export default function Onboarding() {
   if (step === null || paused || !view) return null;
   const cur = STEPS[step];
   const last = step === STEPS.length - 1;
-  const targets = view.coarse ? cur.target.phone : cur.target.desktop;
-  const text = view.coarse ? cur.phone : cur.desktop;
+  const targets = view.touch ? cur.target.phone : cur.target.desktop;
+  const text = view.touch ? cur.phone : cur.desktop;
   const buttons = last
     ? [{ label: "Start exploring", primary: true, onClick: () => finish(true) }]
     : [

@@ -4,6 +4,9 @@
 // first-visit hint. The card shows what you point at (mouse hover), what you stand next to, or the wheel you
 // chose; a chosen wheel lists the group's skills with plain levels and the projects that used any of them,
 // each a button that walks to that stand.
+import { hintWrapClass } from "../hintSlot";
+import { useZoneHint } from "../hintStore";
+import { useTouchOnly } from "@/lib/device/touch";
 import { useEffect, useRef, useState } from "react";
 import { useWorld } from "@/store/world";
 import { GALLERY } from "../zones";
@@ -31,6 +34,7 @@ const STRENGTH_STYLE: Record<string, string> = {
 const button = btnClass(true, "pointer-events-auto !min-h-9 !px-4 !py-1");
 
 export function WheelCard() {
+  const touch = useTouchOnly();
   const night = useWorld((s) => s.theme === "night");
   const hover = useWorld((s) => s.wheelHover);
   const near = useWorld((s) => s.wheelNear);
@@ -133,13 +137,13 @@ export function WheelCard() {
             </div>
           </div>
         ) : pointing ? (
-          <p className="mt-2 text-xs opacity-75">Click to spin it and see the skills.</p>
+          <p className="mt-2 text-xs opacity-75">{touch ? "Tap to spin it and see the skills." : "Click to spin it and see the skills."}</p>
         ) : (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" className={button} onClick={() => chooseWheel(shown)}>
               Spin it
             </button>
-            <span className="text-xs opacity-70 [@media(pointer:coarse)]:hidden">
+            <span className="text-xs opacity-70 [@media(hover:none)_and_(pointer:coarse)]:hidden">
               or press <kbd className="rounded bg-black/10 px-1.5">E</kbd>
             </span>
           </div>
@@ -162,7 +166,7 @@ export function SkillFilterBar() {
       className={`pointer-events-none absolute inset-x-0 top-32 z-10 flex justify-center px-4 transition-opacity duration-300 sm:top-[5.5rem] ${here ? "opacity-100" : "opacity-0"}`}
       aria-hidden={!here}
     >
-      <div role="group" aria-label="Show a group of skills" className="flex max-w-[min(34rem,calc(100vw-32px))] flex-wrap justify-center gap-1.5">
+      <div role="group" data-hud={here ? "skill-filters" : undefined} aria-label="Show a group of skills" className="flex max-w-[min(34rem,calc(100vw-32px))] flex-wrap justify-center gap-1.5">
         {chips.map((f) => {
           const on = filter === f.id;
           return (
@@ -201,12 +205,13 @@ export function WheelHint() {
     };
   }, []);
   const hidden = useWorld((s) => !!s.cinema);
+  useZoneHint(show && !hidden);
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4 transition-opacity duration-500 sm:top-4 ${show && !hidden ? "opacity-100" : "opacity-0"}`}
+      className={hintWrapClass(show && !hidden)}
       aria-hidden={!show || hidden}
     >
-      <p className="max-w-[min(34rem,calc(100vw-32px))] rounded-2xl bg-[#5a3d33]/85 px-4 py-2 text-center text-sm text-white shadow" role="status">
+      <p data-hint-pill className="max-w-[min(34rem,calc(100vw-32px))] rounded-2xl bg-[#5a3d33]/85 px-4 py-2 text-center text-sm text-white shadow" role="status">
         {WHEEL_HINT}
       </p>
     </div>

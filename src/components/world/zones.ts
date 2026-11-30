@@ -8,6 +8,10 @@ import { JOURNEY, stonePositions } from "./journey";
 import { POTTERY_OBSTACLES, POTTERY_RING } from "./pottery/layout";
 import { BAGH, NEAR as BAGH_NEAR, OBSTACLE as BAGH_OBSTACLE } from "./baghchal/spot";
 
+/** Touch-only wording of a zone prompt: "Press E or tap to open" becomes "Tap to open" (no key names). */
+export const zonePrompt = (prompt: string, touch: boolean): string =>
+  touch ? prompt.replace(/Press E or tap\b/, "Tap") : prompt;
+
 export type Obstacle =
   | { kind: "rect"; x: number; z: number; w: number; d: number }
   | { kind: "circle"; x: number; z: number; r: number };
