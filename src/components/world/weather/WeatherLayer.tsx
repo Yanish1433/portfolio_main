@@ -435,7 +435,8 @@ void main() {
   vec2 q = vUv * 2.0 - 1.0;
   float side = smoothstep(1.0, 0.15, abs(q.x));
   // thickest at the ground, thinning upward; a soft top and bottom
-  float low = pow(1.0 - vUv.y, 1.4) * smoothstep(0.0, 0.08, vUv.y);
+  // max(): at the card's top edge 1 - vUv.y can dip below 0, and pow(negative) is NaN, which bloom smears over the whole screen (black)
+  float low = pow(max(1.0 - vUv.y, 0.0), 1.4) * smoothstep(0.0, 0.08, vUv.y);
   // two drifting noise layers make it uneven and patchy
   vec2 t = vec2(uTime * 0.035, uTime * 0.01);
   float f = n(vec2(vUv.x * 3.0, vUv.y * 1.6) * 1.0 + t + vSeed) * 0.6 + n(vec2(vUv.x * 7.0, vUv.y * 3.5) - t * 1.7 + vSeed * 2.0) * 0.4;

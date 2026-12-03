@@ -113,7 +113,7 @@ void main() {
     c = mix(deep, light, clamp(body * 1.15 - 0.22 + foam, 0.0, 1.0));
     // a lighter edge, fresnel tint, sun glitter on the rapids
     vec3 V = normalize(cameraPosition - vWPos);
-    float fres = pow(1.0 - abs(dot(vN, V)), 2.5);
+    float fres = pow(max(1.0 - abs(dot(vN, V)), 0.0), 2.5); // max(): rounding can push |dot| past 1, and pow(negative) is NaN
     c = mix(c, light, (1.0 - smoothstep(0.0, 0.3, edge)) * 0.55);
     c += light * fres * 0.3;
     float glitter = pow(n2(vec2(x * 45.0, vUv.y * 300.0 + flow * 3.0)), 14.0) * 1.6 * inPool * (1.0 - uT) * (1.0 - uLite);
